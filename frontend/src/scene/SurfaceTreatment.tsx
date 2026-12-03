@@ -27,7 +27,7 @@ export const FloorGuideGrid = memo(function FloorGuideGrid({ bounds }: { bounds:
 
   return <lineSegments name="floor-guide-grid" geometry={geometry} position={[0, gridElevation, 0]}
     userData={{ segmentCount: positions.length / 6 }}>
-    <lineBasicMaterial color="#9babb5" transparent opacity={.16} depthWrite={false} />
+    <lineBasicMaterial color="#9babb5" transparent opacity={.07} depthWrite={false} />
   </lineSegments>
 })
 

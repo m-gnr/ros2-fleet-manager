@@ -151,18 +151,17 @@ h1 { font-size: clamp(22px, 2.2vw, 32px); line-height: 1.14; letter-spacing: -0.
 .picker-chip[data-selected="pickup"] { background: #e8f1fb; border-color: #1f6fbf; color: #1f6fbf; opacity: 1; }
 .picker-chip[data-selected="dropoff"] { background: #fbf0db; border-color: #9a6312; color: #9a6312; opacity: 1; }
 .task-picker > p { margin-top: 6px; font-size: 11px; color: var(--muted); }
+/* The name is printed on the 3D pad; this overlay only carries the hover pulse ring. */
 .scene-bay-label {
-  position: absolute; top: 0; left: 0; visibility: hidden; z-index: 1; padding: 0 4px; border-radius: 4px;
-  background: #ffffffd9; color: #2f4a52; font-size: 11px; font-weight: 750; line-height: 15px; white-space: nowrap;
+  position: absolute; top: 0; left: 0; visibility: hidden; z-index: 1; width: 46px; height: 46px; border-radius: 12px;
+  font-size: 0; color: transparent; opacity: 0; pointer-events: none;
 }
-.scene-bay-label[data-selected="pickup"] { background: #1f6fbf; color: white; }
-.scene-bay-label[data-selected="dropoff"] { background: #b7791f; color: white; }
-.scene-bay-label[data-pulse] { z-index: 3; background: #6554b5; color: white; animation: bay-pulse .9s ease-in-out infinite; }
+.scene-bay-label[data-pulse] { z-index: 3; opacity: 1; border: 2px solid #6554b5; animation: bay-pulse .9s ease-in-out infinite; }
 @keyframes bay-pulse {
   0%, 100% { box-shadow: 0 0 0 0 #6554b5aa, 0 0 0 0 #6554b555; }
   50% { box-shadow: 0 0 0 7px #6554b500, 0 0 0 14px #6554b522; }
 }
-@media (prefers-reduced-motion: reduce) { .scene-bay-label[data-pulse] { animation: none; outline: 3px solid #6554b566; } }
+@media (prefers-reduced-motion: reduce) { .scene-bay-label[data-pulse] { animation: none; box-shadow: 0 0 0 4px #6554b544; } }
 .priority-segment { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #cad6dd; border-radius: 8px; overflow: hidden; }
 .priority-segment button {
   display: flex; align-items: center; justify-content: center; gap: 5px; height: 28px; padding: 0; border: 0;

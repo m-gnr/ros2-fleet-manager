@@ -22,7 +22,7 @@ import { GridWarehouse } from './GridWarehouse'
 import { crossesRack } from './gridClearance'
 import type { GridLayout } from './gridLayout'
 import { WarehouseEnvironment } from './Warehouse'
-import { OperationMarkers } from './OperationMarkers'
+import { OperationMarkers, type TransferSelection } from './OperationMarkers'
 import { Costmap, type CostmapGrid } from './Costmap'
 import type { ScreenRect } from './calloutPlacement'
 import type { OperationPoint } from './operationPoints'
@@ -42,6 +42,9 @@ type SceneProps = {
   bayLabels: Map<string, HTMLSpanElement>
   /** Catalog IDs of the operator's pickup and dropoff candidate, drawn as a preview arc. */
   preview?: readonly [pickup: string, dropoff: string]
+  /** Short catalog names printed on transfer pads, and the operator's current picks. */
+  bayNames?: ReadonlyMap<string, string>
+  selection?: TransferSelection
   points: OperationPoint[]
   activePointKey?: string
   tooltip: RefObject<HTMLDivElement | null>
@@ -601,6 +604,7 @@ export default memo(function Scene(props: SceneProps) {
     {props.layout && <Exterior layout={props.layout} visible={props.showExterior} />}
     <PreviewArc points={props.points} preview={props.preview} />
     <OperationMarkers points={props.points} grid={!!props.layout} dockApproach={props.layout?.dock_approach_m}
+      labels={props.bayNames} selection={props.selection}
       onPointHover={props.onPointHover} onPointLeave={props.onPointLeave} onPointClick={props.onPointClick} />
     {props.costmap && <Costmap grid={props.costmap} />}
     {props.robotIds.map(id => <RouteLayers key={id} feed={props.feed} id={id}

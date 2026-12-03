@@ -80,8 +80,13 @@ test('floor text names all operational zones and four main aisles', () => {
   const signs = floorSignLayout(initialLayout, points)
   expect(signs.map(sign => sign.text).sort()).toEqual([
     'MAL KABUL', 'PAKETLEME', 'SEVKİYAT', 'KALİTE KONTROL', 'ŞARJ',
-    'ANA KORİDOR A', 'ANA KORİDOR B', 'ANA KORİDOR C', 'ANA KORİDOR D',
+    'KORİDOR A', 'KORİDOR B', 'KORİDOR C', 'KORİDOR D',
   ].sort())
+  // Corridor names sit in one column on the middle cross aisle, halfway between their rack rows.
+  for (const aisle of initialLayout.aisles.filter(aisle => aisle.role === 'main')) {
+    const sign = signs.find(item => item.text === aisle.label.replace(/^ANA /, ''))!
+    expect([sign.x, -sign.z]).toEqual([-1, (aisle.bounds.y_min + aisle.bounds.y_max) / 2])
+  }
   const box = (x: number, y: number, width: number, height: number) => ({
     x_min: x - width / 2, x_max: x + width / 2, y_min: y - height / 2, y_max: y + height / 2,
   })

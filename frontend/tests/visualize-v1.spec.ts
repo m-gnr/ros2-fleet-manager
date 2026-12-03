@@ -133,10 +133,10 @@ test('three live robots and task roles survive camera and label changes', async 
     await expect(page.locator(`.scene-park-label[data-park-id="${station}"]`)).toHaveText(robot)
   }
   const taskPads = points.filter((point: { id: string }) => point.id === 'visual-task')
-  expect(taskPads.map((point: { kind: string; padSize: number[]; footprintSize: number[] }) =>
-    [point.kind, ...[point.padSize[0], point.padSize[2], point.footprintSize[0], point.footprintSize[2]]
-      .map(value => Number(value.toFixed(2)))]))
-    .toEqual([['pickup', .92, .92, 1.24, 1.24], ['dropoff', .92, .92, 1.24, 1.24]])
+  // One flat pad per point: the former 1.24 m base frame is gone, the pad keeps its 0.92 m size.
+  expect(taskPads.map((point: { kind: string; padSize: number[]; footprintSize?: number[] }) =>
+    [point.kind, ...[point.padSize[0], point.padSize[2]].map(value => Number(value.toFixed(2))), point.footprintSize ?? null]))
+    .toEqual([['pickup', .92, .92, null], ['dropoff', .92, .92, null]])
   expect(points.filter((point: { id: string }) => point.id === 'pick_E1')).toHaveLength(0)
   expect(points.find((point: { id: string }) => point.id === 'pick_E2')?.kind).toBe('neutral')
   expect(points.find((point: { id: string }) => point.id === 'inbound_1')?.kind).toBe('pickup')

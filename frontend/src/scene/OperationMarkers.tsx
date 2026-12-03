@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react'
-import { Path, Shape, Vector2 } from 'three'
+import { CanvasTexture, Path, Shape, SRGBColorSpace, Vector2 } from 'three'
 import { pointStyle, type OperationPoint } from './operationPoints'
 import { bay, taskPad, taskSquare, type Vertex } from './taskPad'
 
@@ -40,6 +40,53 @@ const panels = {
   unknown: panel(taskSquare, '#e7edf0', []),
 }
 
+type TransferRole = 'dual' | 'pickup' | 'dropoff'
+export type TransferSelection = Readonly<Record<string, 'pickup' | 'dropoff'>>
+
+// One flat pad per transfer point; its role is the colour, its name is printed on it.
+export const transferStyle: Record<TransferRole, { fill: string; border: string; text: string }> = {
+  dual: { fill: '#ffffff', border: '#0f6e56', text: '#085041' },
+  pickup: { fill: '#185fa5', border: '#0c447c', text: '#ffffff' },
+  dropoff: { fill: '#ba7517', border: '#854f0b', text: '#ffffff' },
+}
+const selectedStyle = {
+  pickup: { fill: '#1f6fbf', border: '#0c447c', text: '#ffffff' },
+  dropoff: { fill: '#b7791f', border: '#7a4a08', text: '#ffffff' },
+}
+const activeRing = '#6554b5'
+const selectionFrame = panel(bay(.58, .58), '#ffffff', []).border
+
+function transferRole(roles: OperationPoint['catalogRoles'], kind: OperationPoint['kind']): TransferRole {
+  const list = roles ?? (kind === 'pickup' || kind === 'dropoff' ? [kind] : ['pickup', 'dropoff'])
+  return list.length === 2 ? 'dual' : list[0] === 'pickup' ? 'pickup' : 'dropoff'
+}
+
+const labelTextures = new Map<string, CanvasTexture>()
+function labelTexture(text: string, color: string) {
+  const key = text + '|' + color
+  let texture = labelTextures.get(key)
+  if (!texture) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 160
+    canvas.height = 100
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = color
+    ctx.font = '700 72px system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    // Fill the pad: grow short names up to the canvas height, shrink long ones to its width.
+    const scale = Math.min(150 / ctx.measureText(text).width, 1.2)
+    ctx.translate(80, 53)
+    ctx.scale(scale, scale)
+    ctx.fillText(text, 0, 0)
+    texture = new CanvasTexture(canvas)
+    texture.colorSpace = SRGBColorSpace
+    texture.anisotropy = 4
+    labelTextures.set(key, texture)
+  }
+  return texture
+}
+
 function serviceFrame(x: number, y: number) {
   const shape = outline(bay(x, y))
   shape.holes.push(new Path().setFromPoints(bay(x - .04, y - .04).reverse().map(([u, v]) => new Vector2(u, v))))
@@ -71,8 +118,10 @@ function ChargingUnit({ charging, offset }: { charging: boolean; offset?: number
   </group>
 }
 
-export const OperationMarkers = memo(function OperationMarkers({ points, grid = false, dockApproach, onPointHover, onPointLeave, onPointClick }: {
+export const OperationMarkers = memo(function OperationMarkers({ points, grid = false, dockApproach, labels, selection = {},
+  onPointHover, onPointLeave, onPointClick }: {
   points: OperationPoint[]; grid?: boolean; dockApproach?: number | null
+  labels?: ReadonlyMap<string, string>; selection?: TransferSelection
   onPointHover?: (key: string) => void
   onPointLeave?: (key: string) => void
   onPointClick?: (key: string) => void
@@ -91,7 +140,7 @@ export const OperationMarkers = memo(function OperationMarkers({ points, grid = 
   }, [dx, dy])
 
   return <group name="operation-points">
-    {points.map(({ key, kind, position, yaw, chargingRobot, layoutBay, dockOffset }) => {
+    {points.map(({ key, kind, position, yaw, chargingRobot, layoutBay, dockOffset, catalogId, catalogRoles }) => {
       const isTask = kind === 'pickup' || kind === 'dropoff'
       const isTransfer = isTask || kind === 'neutral' || kind === 'unknown'
       const clip = isTask && !layoutBay ? clipped?.[kind] : undefined
@@ -101,6 +150,9 @@ export const OperationMarkers = memo(function OperationMarkers({ points, grid = 
       const height = layoutBay ? -.015 : kind === 'dropoff' ? -.002 : isTask ? -.006 : -.010
       const color = pointStyle[kind].color
       const borderColor = kind === 'neutral' ? pointStyle.pickup.color : color
+      const name = catalogId ? labels?.get(catalogId) ?? catalogId : undefined
+      const chosen = catalogId ? selection[catalogId] : undefined
+      const style = isTransfer && name ? chosen ? selectedStyle[chosen] : transferStyle[transferRole(catalogRoles, kind)] : undefined
       return <group key={key} name={key} position={position} rotation-y={yaw}
         onPointerOver={event => {
           event.stopPropagation()
@@ -115,6 +167,27 @@ export const OperationMarkers = memo(function OperationMarkers({ points, grid = 
         }}>
         <group position-y={height} rotation-y={isTransfer ? -yaw : 0}>
           <group rotation-x={-Math.PI / 2}>
+            {style ? <>
+              {/* Millimetre lifts alone z-fight at overview distance; polygon offsets keep paint order. */}
+              {(chosen || (isTask && !layoutBay)) && <mesh name="operation-selection" position-z={-.002}>
+                <shapeGeometry args={[selectionFrame]} />
+                <meshBasicMaterial color={chosen ? style.fill : activeRing} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-2} />
+              </mesh>}
+              <mesh name="operation-pad">
+                <shapeGeometry args={[pad]} />
+                <meshBasicMaterial color={style.fill} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
+              </mesh>
+              <mesh name="operation-border" position-z={.001}>
+                <shapeGeometry args={[border]} />
+                <meshBasicMaterial color={style.border} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
+              </mesh>
+              <mesh name="operation-symbol" position={[clip?.symbolX ?? 0, clip?.symbolY ?? 0, .002]} scale={clip ? .78 : 1}
+                renderOrder={2}>
+                <planeGeometry args={[.78, .4875]} />
+                <meshBasicMaterial map={labelTexture(name!, style.text)} transparent depthWrite={false}
+                  polygonOffset polygonOffsetFactor={-4} polygonOffsetUnits={-8} />
+              </mesh>
+            </> : <>
             {isTransfer && !clip && <>
               <mesh name="operation-footprint" position-z={-.004}>
                 <shapeGeometry args={[taskFootprint.pad]} />
@@ -141,6 +214,7 @@ export const OperationMarkers = memo(function OperationMarkers({ points, grid = 
               <shapeGeometry args={[symbols]} />
               <meshBasicMaterial color={kind === 'pickup' ? '#ffffff' : color} />
             </mesh>}
+            </>}
           </group>
         </group>
         {grid && kind === 'CHARGING' && <mesh name="approach-arrow" position-y={height + .003} rotation-x={-Math.PI / 2}>

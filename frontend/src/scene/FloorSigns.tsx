@@ -22,25 +22,43 @@ export const FloorSigns = memo(function FloorSigns({ loadingDoor = false, custom
   useEffect(() => {
     const signs = custom ?? (loadingDoor ? doorSigns : floorSigns)
     if (!signs.length) { setSignage(undefined); return }
+    // One row per sign. Text keeps its natural aspect: the plane follows the drawn text
+    // instead of stretching it to a fixed width, which made the old signs look squashed.
     const canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = signs.length * 64
+    canvas.width = 1024
+    const rowPx = 96
+    canvas.height = signs.length * rowPx
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    const row = canvas.height / signs.length
-    ctx.fillStyle = loadingDoor ? '#f5fbfb' : '#83969d'
-    ctx.font = loadingDoor ? '800 46px system-ui' : '650 58px system-ui'
+    ctx.fillStyle = loadingDoor ? '#f5fbfb' : '#8a9ba2'
+    ctx.font = loadingDoor ? '800 60px system-ui' : '600 60px system-ui'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+    const spacing = loadingDoor ? 0 : 6
     const planes = signs.map(({ text, x, z, width, height = .42, yaw = 0, wallY }, index) => {
+      const letters = [...text]
+      const natural = letters.reduce((sum, letter) => sum + ctx.measureText(letter).width, 0) + spacing * (letters.length - 1)
+      const fit = Math.min(1, 1000 / natural)
+      const drawn = natural * fit
       ctx.save()
-      ctx.translate(canvas.width / 2, row * (index + .5))
-      ctx.scale(Math.min(2.5, 430 / ctx.measureText(text).width), 1)
-      ctx.fillText(text, 0, 0)
+      ctx.translate((canvas.width - drawn) / 2, rowPx * (index + .5))
+      ctx.scale(fit, fit)
+      ctx.textAlign = 'left'
+      let cursor = 0
+      for (const letter of letters) {
+        ctx.fillText(letter, cursor, 0)
+        cursor += ctx.measureText(letter).width + spacing
+      }
       ctx.restore()
-      const plane = new PlaneGeometry(width, loadingDoor ? .24 : height)
+      const rowHeight = loadingDoor ? .24 : height
+      const shrink = Math.min(1, width / (rowHeight * drawn / rowPx))
+      const plane = new PlaneGeometry(rowHeight * drawn / rowPx * shrink, rowHeight * shrink)
+      const u0 = (canvas.width - drawn) / 2 / canvas.width
       const uv = plane.getAttribute('uv')
-      for (let i = 0; i < uv.count; i++) uv.setY(i, (signs.length - index - 1 + uv.getY(i)) / signs.length)
+      for (let i = 0; i < uv.count; i++) {
+        uv.setX(i, u0 + uv.getX(i) * (1 - 2 * u0))
+        uv.setY(i, (signs.length - index - 1 + uv.getY(i)) / signs.length)
+      }
       if (wallY !== undefined) return plane.translate(x, wallY, z)
       return plane.rotateX(-Math.PI / 2).rotateY(yaw).translate(x, -.011, z)
     })

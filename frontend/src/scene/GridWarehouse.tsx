@@ -71,32 +71,19 @@ function warehouseGeometry(layout: GridLayout) {
     const { x, z, width, depth } = rectangle(aisle.bounds)
     const alongX = aisle.axis === 'x'
     const pickupAccess = aisle.id === 'pickup_access' || aisle.id === 'pickup_entry'
-    const span = alongX ? width : depth
-    const edges = alongX ? depth : width
-    paint.push([x, alongX ? -.028 : -.023, z, width, .006, depth, pickupAccess ? '#a5c5db' : alongX ? '#d1dce3' : '#dce6eb'])
-    for (const side of [-1, 1]) {
-      for (let at = -.5 * span + .28; at < .5 * span - .12; at += .50) {
-        paint.push(alongX ? [x + at, -.016, z + side * (edges / 2 - .08), .28, .005, .024, '#829ba9']
-          : [x + side * (edges / 2 - .08), -.016, z + at, .024, .005, .28, '#829ba9'])
-      }
-    }
+    // Lanes are a soft tint only; dashed edge marks made the floor read as noise.
+    paint.push([x, alongX ? -.028 : -.023, z, width, .006, depth, pickupAccess ? '#dbe6ee' : alongX ? '#dde5ea' : '#e2e9ed'])
   }
-  const pickupSpine = layout.aisles.find(aisle => aisle.id === 'pickup_access')
-  if (pickupSpine) {
-    const spine = rectangle(pickupSpine.bounds).x
-    for (const point of layout.transfer_points) {
-      if (point.kind !== 'pickup') continue
-      const { x, y } = point.pose
-      paint.push([(spine + x) / 2, -.016, -y, Math.abs(x - spine), .005, .18, '#7fa9c6'])
-    }
-  }
+  // Rack pick zones are marked by their transfer pad alone; named service zones keep one thin outline.
+  const rackZones = new Set(layout.transfer_points.filter(point => point.rack_id).map(point => point.zone_id))
   for (const zone of layout.zones) {
+    if (rackZones.has(zone.id)) continue
     const { x, z, width, depth } = rectangle(zone.bounds)
     const [color, border] = finish[zone.kind]
     paint.push([x, -.021, z, width - .12, .006, depth - .12, color])
     for (const side of [-1, 1]) {
-      paint.push([x + side * (width / 2 - .06), -.015, z, .032, .006, depth - .12, border],
-        [x, -.015, z + side * (depth / 2 - .06), width - .12, .006, .032, border])
+      paint.push([x + side * (width / 2 - .06), -.015, z, .02, .006, depth - .12, border],
+        [x, -.015, z + side * (depth / 2 - .06), width - .12, .006, .02, border])
     }
   }
   // The former service strip is only floor paint; it has no station or reservation.

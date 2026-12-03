@@ -45,8 +45,8 @@ export function floorSignLayout(layout: GridLayout, points: OperationPoint[]): S
   ]
   const racks = layout.racks.map(rack => rack.bounds)
   const add = (text: string, area: Rect, width: number, height: number, vertical: boolean,
-    sourceZoneId?: string) => {
-    for (const candidate of candidates(area)) {
+    sourceZoneId?: string, preferred?: { x: number; y: number }) => {
+    for (const candidate of preferred ? [preferred, ...candidates(area)] : candidates(area)) {
       const box = signBounds(candidate.x, candidate.y, width, height, vertical)
       if (!inside(box, layout.bounds, .12) || racks.some(rack => overlaps(box, rack, .12)) ||
         obstacles.some(point => overlaps(box, point, .08)) || placed.some(other => overlaps(box, other, .2)) ||
@@ -62,11 +62,22 @@ export function floorSignLayout(layout: GridLayout, points: OperationPoint[]): S
     !(zone.kind === 'parking' && points.some(point => point.kind === 'PARKING')))) {
     const vertical = zone.kind !== 'parking' &&
       zone.bounds.y_max - zone.bounds.y_min > (zone.bounds.x_max - zone.bounds.x_min) * 1.35
-    const width = Math.max(zone.kind === 'charging' ? 2.4 : 1.7, Math.min(3.1, zone.label.length * .21))
-    add(zone.label, zone.bounds, width, zone.kind === 'parking' ? .48 : .64, vertical, zone.id)
+    // Room reserved for the label at its natural aspect (FloorSigns never stretches text).
+    const width = Math.min(3.1, .3 + zone.label.length * .2)
+    add(zone.label, zone.bounds, width, .4, vertical, zone.id)
   }
+  // Corridor names share one column: the middle cross aisle, halfway between the two rack rows.
+  const centerX = (layout.bounds.x_min + layout.bounds.x_max) / 2
+  const middle = (aisle: Rect) => layout.aisles
+    .filter(cross => cross.axis === 'y' && cross.role === 'cross' &&
+      cross.bounds.x_min >= aisle.x_min && cross.bounds.x_max <= aisle.x_max)
+    .map(cross => (cross.bounds.x_min + cross.bounds.x_max) / 2)
+    .sort((a, b) => Math.abs(a - centerX) - Math.abs(b - centerX))[0]
   for (const aisle of layout.aisles.filter(aisle => aisle.role === 'main')) {
-    add(aisle.label, aisle.bounds, 2.75, .58, false)
+    const label = aisle.label.replace(/^ana\s+/i, '')
+    const x = middle(aisle.bounds)
+    add(label, aisle.bounds, .3 + label.length * .17, .32, false, undefined,
+      x === undefined ? undefined : { x, y: (aisle.bounds.y_min + aisle.bounds.y_max) / 2 })
   }
   return signs
 }

@@ -31,15 +31,18 @@ function Dock({ width, shipping = false }: { width: number; shipping?: boolean }
 
 function Truck({ name = "receiving-stationary-truck" }: { name?: string }) {
   const boxes = useMemo<DecorBox[]>(() => [
-    [0, .87, 0, 3.5, 1.35, 1.55, '#c2cbc7'],
-    [.2, .19, 0, 4.4, .22, 1.42, dark],
-    [2.22, .66, 0, 1.1, .98, 1.48, '#a8b8ae'],
-    [2.5, .91, 0, .36, .40, 1.5, '#7d8d89'],
-    [2.82, .35, 0, .12, .16, 1.5, gray],
+    // White box trailer with ribbed sides, blue tractor cab, black running gear.
+    [0, .87, 0, 3.5, 1.35, 1.55, '#eceeed'],
+    ...[-1.4, -.7, 0, .7, 1.4].flatMap(x => [-1, 1].map(sign =>
+      [x, .87, sign * .78, .03, 1.3, .01, '#cfd4d3'] as DecorBox)),
+    [.2, .19, 0, 4.4, .22, 1.42, '#2f3335'],
+    [2.22, .66, 0, 1.1, .98, 1.48, '#2f5d8a'],
+    [2.5, .91, 0, .36, .40, 1.5, '#1d2a33'],
+    [2.82, .35, 0, .12, .16, 1.5, '#9aa3a6'],
     ...[-1.06, 1.99].flatMap(x => [-1, 1].map(sign =>
-      [x, .12, sign * .74, .52, .45, .16, '#67716e'] as DecorBox)),
+      [x, .12, sign * .74, .52, .45, .16, '#232628'] as DecorBox)),
   ], [])
-  return <Boxes name={name} boxes={boxes} />
+  return <Boxes name={name} boxes={boxes} shadow roughness={.55} />
 }
 
 // Hide foreground props when their silhouettes would cover a robot or operation point.

@@ -17,7 +17,8 @@ import { RouteLayers } from './RouteLayers'
 import type { RouteOptions } from './routes'
 import type { Pose } from './telemetry'
 import type { SceneFeed } from './sceneFeed'
-import { Exterior, exteriorGround } from './Exterior'
+import { Exterior } from './Exterior'
+import { Lighting, SkyBackground } from './Lighting'
 import { GridWarehouse } from './GridWarehouse'
 import { crossesRack } from './gridClearance'
 import type { GridLayout } from './gridLayout'
@@ -594,11 +595,11 @@ const initialCamera = { position: [8, 11, 10] as [number, number, number], fov, 
 
 export default memo(function Scene(props: SceneProps) {
   return <Canvas frameloop="demand" dpr={props.lowQuality ? 1 : [1, 1.5]} camera={initialCamera}
+    shadows={props.lowQuality ? false : 'soft'}
     onPointerMissed={props.onClearPoint}
     fallback={<p className="scene-message">3D görünüm için WebGL desteği gerekiyor.</p>}>
-    <color attach="background" args={[props.showExterior ? exteriorGround : '#eff4f5']} />
-    <hemisphereLight name="warehouse-hemisphere" args={['#f8fbfd', '#c4cfd6', 1.35]} />
-    <directionalLight name="warehouse-key-light" position={[-6, 10, 5]} intensity={1.05} color="#f4f8fa" />
+    <SkyBackground exterior={props.showExterior} />
+    <Lighting shadows={!props.lowQuality} />
     {props.layout ? <GridWarehouse layout={props.layout} points={props.points} softShadows={!props.lowQuality} />
       : <WarehouseEnvironment softShadows={!props.lowQuality} />}
     {props.layout && <Exterior layout={props.layout} visible={props.showExterior} />}

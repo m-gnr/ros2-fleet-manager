@@ -3,12 +3,13 @@ import type { DecorBox } from './warehouseLayout'
 import { shippingOpening } from './exteriorLayout'
 
 export type SitePart = { box: DecorBox; prop: string; shape: 'box' | 'cone' | 'round' }
+// Realistic site tones: concrete yard apron, darker asphalt road, mown grass.
 export const exteriorPalette = {
-  grass: '#9aa98f',
-  courtyard: '#b8b2a8',
-  sidewalk: '#b0aba2',
-  road: '#626762',
-  roadMarking: '#d5d7d1',
+  grass: '#8ea27c',
+  courtyard: '#a3a6a1',
+  sidewalk: '#bdbab2',
+  road: '#4f5452',
+  roadMarking: '#e3e3dc',
 } as const
 export const exteriorGround = exteriorPalette.grass
 
@@ -56,7 +57,7 @@ export function exteriorSite(layout: GridLayout) {
     add(id, [x + .25, 2.43, z, .55, .09, .2, '#b7bfb4'])
     add(id, [x + .35, 2.37, z, .28, .025, .15, '#d3d6c8'])
   }
-  const palettes = ['#c0c1b6', '#cac7b9', '#b7beb8', '#c5c4b8', '#b9bbb2']
+  const palettes = ['#e8e9e6', '#2f3a44', '#9b2f2f', '#8e969b', '#2c5585']
   const parkedCars: DecorBox[] = []
   for (let i = 0; i < 5; i++) {
     const x = b.x_min + 3 + i * 2.35, z = front - 2.3
@@ -96,9 +97,9 @@ export function exteriorSite(layout: GridLayout) {
 export function carBoxes(x: number, z: number, color = '#c9c8bb'): DecorBox[] {
   return [
     [x, .18, z, 1.45, .52, 2.65, color],
-    [x, .57, z - .12, 1.22, .42, 1.35, '#a4afa8'],
+    [x, .57, z - .12, 1.22, .42, 1.35, '#3d4a52'],
     [x, .8, z - .12, 1.22, .06, .85, color],
     ...[-1, 1].flatMap(side => [-.83, .83].map(dz =>
-      [x + side * .72, .03, z + dz, .12, .4, .48, '#8e978f'] as DecorBox)),
+      [x + side * .72, .03, z + dz, .12, .4, .48, '#2b2f31'] as DecorBox)),
   ]
 }

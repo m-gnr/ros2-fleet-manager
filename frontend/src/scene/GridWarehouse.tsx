@@ -1,4 +1,5 @@
-import { memo, useMemo } from 'react'
+import { memo, useEffect, useMemo } from 'react'
+import { CanvasTexture, SRGBColorSpace } from 'three'
 import { Boxes } from './Warehouse'
 import { FloorSigns } from './FloorSigns'
 import { rectangle, type GridLayout } from './gridLayout'
@@ -8,36 +9,108 @@ import { FloorGuideGrid, RackContactShadows } from './SurfaceTreatment'
 import { shippingOpening, visualWallSections } from './exteriorLayout'
 import type { DecorBox } from './warehouseLayout'
 
+const safetyYellow = '#d4a62a'
+// Operation zones: a lighter sealed-concrete patch outlined in safety yellow.
 const finish = {
-  pickup: ['#e5eced', '#a9b9bd'],
-  dropoff: ['#e5eced', '#a9b9bd'],
-  charging: ['#dce7e3', '#96ada5'],
-  parking: ['#e1e6e8', '#a8b6bc'],
+  pickup: ['#d2d6d4', safetyYellow],
+  dropoff: ['#d2d6d4', safetyYellow],
+  charging: ['#cfd8d4', '#6f9b8c'],
+  parking: ['#d0d5d6', '#8c9ba1'],
 } as const
 
-function rackBoxes(rack: GridLayout['racks'][number]): DecorBox[] {
+// Selective pallet racking: blue uprights, orange beams, wooden pallets and mixed loads.
+const rackColors = {
+  upright: '#2f5d8a', beam: '#e07b24', deck: '#9aa7ad', pallet: '#b08457', palletSlat: '#8f6a43',
+  loads: ['#c49a6c', '#b88b5c', '#d2ab7f', '#a97f53'], wrap: '#dfe4e6', label: '#f4f1e8',
+}
+
+// Deterministic 0..1 noise so every client draws the same stock.
+function noise(a: number, b: number, c: number) {
+  const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453
+  return v - Math.floor(v)
+}
+
+function rackBoxes(rack: GridLayout['racks'][number], rackIndex: number): DecorBox[] {
   const { x, z, width, depth } = rectangle(rack.bounds)
   const { height, bays } = rack
-  const frame = '#9AAAB6'
   const boxes: DecorBox[] = []
   const bay = width / bays
+  const upright = .07
   for (let i = 0; i <= bays; i++) {
-    for (const side of [-1, 1]) {
-      boxes.push([x - width / 2 + .045 + i * (width - .09) / bays, height / 2,
-        z + side * (depth / 2 - .045), .09, height, .09, frame])
-    }
+    const ux = x - width / 2 + upright / 2 + i * (width - upright) / bays
+    for (const side of [-1, 1]) boxes.push([ux, height / 2, z + side * (depth / 2 - upright / 2), upright, height, upright, rackColors.upright])
+    // Diagonal-free cross tie between front and back upright.
+    for (const level of [.3, .62, .94]) boxes.push([ux, level * height, z, .03, .03, depth - upright, rackColors.upright])
   }
-  for (const level of [.14, .46, .78]) {
-    const h = level * height
-    boxes.push([x, h, z, width, .044, depth, '#C7D0D7'])
-    for (const side of [-1, 1]) boxes.push([x, h, z + side * (depth / 2 - .024), width, .054, .044, frame])
+  const levels = [0, .34, .67]
+  for (const [li, level] of levels.entries()) {
+    const floorLevel = li === 0
+    const deckY = floorLevel ? .0 : level * height
+    if (!floorLevel) {
+      for (const side of [-1, 1]) boxes.push([x, deckY - .04, z + side * (depth / 2 - .05), width - upright, .08, .05, rackColors.beam])
+    }
     for (let i = 0; i < bays; i++) {
       const px = x - width / 2 + (i + .5) * bay
-      boxes.push([px, h + .095 * height, z, bay * .69, .14 * height, depth * .69, i % 2 ? '#D9E0E5' : '#C8D3DA'])
-      boxes.push([px, h + .173 * height, z, bay * .62, .016 * height, depth * .65, '#E1E7EB'])
+      const seed = noise(rackIndex, i, li)
+      if (seed < .16) continue // an empty slot now and then
+      const palletW = bay * .82
+      const palletD = depth * .84
+      const palletH = .07
+      boxes.push([px, deckY + palletH / 2, z, palletW, palletH, palletD, rackColors.pallet])
+      for (const slat of [-1, 0, 1]) boxes.push([px, deckY + palletH + .006, z + slat * palletD * .38, palletW, .012, palletD * .12, rackColors.palletSlat])
+      const loadTop = (floorLevel ? levels[1] * height : li === 1 ? levels[2] * height : height * .98) - deckY - .14
+      const loadH = Math.max(.12, loadTop * (.62 + .3 * noise(i, rackIndex, li + 7)))
+      const base = deckY + palletH + .012
+      if (seed > .72) {
+        // Stretch-wrapped unit load.
+        boxes.push([px, base + loadH / 2, z, palletW * .96, loadH, palletD * .96, rackColors.wrap])
+      } else {
+        // Two or three stacked cartons with a little variation.
+        const cartons = seed > .45 ? 3 : 2
+        const ch = loadH / cartons
+        for (let c = 0; c < cartons; c++) {
+          for (const half of [-1, 1]) {
+            const tone = rackColors.loads[Math.floor(noise(i + half, c, rackIndex + li) * rackColors.loads.length)]
+            const inset = .03 * noise(c, i, li + half)
+            boxes.push([px + half * palletW * .245, base + ch * (c + .5), z,
+              palletW * (.47 - inset), ch * .93, palletD * (.92 - inset), tone])
+          }
+        }
+        boxes.push([px, base + ch * .55, z + palletD * .46 + .002, palletW * .22, ch * .22, .004, rackColors.label])
+      }
     }
   }
   return boxes
+}
+
+// Power-floated concrete: faint mottling plus saw-cut joints every 6 m, drawn once to a canvas.
+function concreteTexture(width: number, depth: number) {
+  const scale = 40
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(width * scale)
+  canvas.height = Math.round(depth * scale)
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#c8ccca'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  for (let i = 0; i < 2600; i++) {
+    const x = noise(i, 1, 3) * canvas.width
+    const y = noise(i, 7, 2) * canvas.height
+    const r = 6 + noise(i, 3, 9) * 40
+    const tone = noise(i, 5, 1) > .5 ? 255 : 120
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, r)
+    glow.addColorStop(0, `rgba(${tone},${tone},${tone},0.035)`)
+    glow.addColorStop(1, `rgba(${tone},${tone},${tone},0)`)
+    ctx.fillStyle = glow
+    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  ctx.strokeStyle = 'rgba(96,104,108,0.28)'
+  ctx.lineWidth = 1.5
+  for (let at = 6; at < width; at += 6) { ctx.beginPath(); ctx.moveTo(at * scale, 0); ctx.lineTo(at * scale, canvas.height); ctx.stroke() }
+  for (let at = 6; at < depth; at += 6) { ctx.beginPath(); ctx.moveTo(0, at * scale); ctx.lineTo(canvas.width, at * scale); ctx.stroke() }
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 8
+  return texture
 }
 
 function warehouseGeometry(layout: GridLayout) {
@@ -59,11 +132,26 @@ function warehouseGeometry(layout: GridLayout) {
     doorSide.horizontal ? 1.24 : door.width, '#c9d3d9'])
   const walls = visualWallSections(layout).map(({ id, side, edge, bounds }) => {
     const { x, z, width, depth } = rectangle(bounds)
-    const base: DecorBox[] = [[x, .05, z, width, .10, depth, '#91a2ad']]
+    const alongX = width >= depth
+    const base: DecorBox[] = [[x, .05, z, width, .10, depth, '#7d8a90']]
     const panels: DecorBox[] = [
-      [x, (h+.10)/2, z, width, h-.10, depth, '#b9c6ce'],
-      [x, h-.035, z, width, .07, depth, '#8297a4'],
+      [x, (h+.10)/2, z, width, h-.10, depth, '#c3ccd1'],
+      [x, h-.035, z, width, .07, depth, '#7f8f98'],
     ]
+    // Insulated sandwich panels: shallow vertical ribs on both faces, and a yellow kick guard inside.
+    const span = alongX ? width : depth
+    const thick = alongX ? depth : width
+    for (let at = -span / 2 + .3; at < span / 2 - .1; at += .6) {
+      for (const face of [-1, 1]) {
+        const off = face * (thick / 2 + .008)
+        panels.push(alongX ? [x + at, h / 2, z + off, .035, h - .2, .016, '#b3bec4']
+          : [x + off, h / 2, z + at, .016, h - .2, .035, '#b3bec4'])
+      }
+    }
+    for (const face of [-1, 1]) {
+      const off = face * (thick / 2 + .01)
+      base.push(alongX ? [x, .26, z + off, width, .16, .02, safetyYellow] : [x + off, .26, z, .02, .16, depth, safetyYellow])
+    }
     return { id, side, edge, base, panels }
   })
 
@@ -71,8 +159,11 @@ function warehouseGeometry(layout: GridLayout) {
     const { x, z, width, depth } = rectangle(aisle.bounds)
     const alongX = aisle.axis === 'x'
     const pickupAccess = aisle.id === 'pickup_access' || aisle.id === 'pickup_entry'
-    // Lanes are a soft tint only; dashed edge marks made the floor read as noise.
-    paint.push([x, alongX ? -.028 : -.023, z, width, .006, depth, pickupAccess ? '#dbe6ee' : alongX ? '#dde5ea' : '#e2e9ed'])
+    // Bare concrete lanes; main aisles get one solid safety line along each rack face.
+    if (aisle.role === 'main' && alongX) {
+      for (const side of [-1, 1]) paint.push([x, -.017, z + side * (depth / 2 - .07), width - .3, .005, .045, safetyYellow])
+    }
+    void pickupAccess
   }
   // Rack pick zones are marked by their transfer pad alone; named service zones keep one thin outline.
   const rackZones = new Set(layout.transfer_points.filter(point => point.rack_id).map(point => point.zone_id))
@@ -92,7 +183,7 @@ function warehouseGeometry(layout: GridLayout) {
     paint.push([5.25, -.020, -6.625, 1.38, .006, 3.63, '#e3e9eb'])
   }
   const racks = layout.racks.map(rack => {
-    return { id: rack.id, boxes: rackBoxes(rack) }
+    return { id: rack.id, boxes: rackBoxes(rack, layout.racks.indexOf(rack)) }
   })
   return { deck, walls, racks, paint }
 }
@@ -101,6 +192,8 @@ export const GridWarehouse = memo(function GridWarehouse({ layout, points, softS
   layout: GridLayout; points: OperationPoint[]; softShadows: boolean
 }) {
   const { deck, walls, racks, paint } = useMemo(() => warehouseGeometry(layout), [layout])
+  const concrete = useMemo(() => concreteTexture(deck.width, deck.depth), [deck.width, deck.depth])
+  useEffect(() => () => concrete.dispose(), [concrete])
   const pointLocations = points.filter(point => point.kind === 'CHARGING' || point.kind === 'PARKING' ||
     point.kind === 'SAFE_WAITING').map(point => `${point.position[0]},${point.position[2]}`).join(';')
   const signs = useMemo(() => floorSignLayout(layout, points), [layout, pointLocations])
@@ -124,17 +217,17 @@ export const GridWarehouse = memo(function GridWarehouse({ layout, points, softS
     : []
   return <group name="warehouse-environment">
     <group name="warehouse-grid">
-      <mesh name="warehouse-floor" position={[deck.x, -.107, deck.z]}>
+      <mesh name="warehouse-floor" position={[deck.x, -.107, deck.z]} receiveShadow>
         <boxGeometry args={[deck.width, .15, deck.depth]} />
-        <meshStandardMaterial color="#e9eff2" roughness={.98} metalness={0} />
+        <meshStandardMaterial color="#ffffff" map={concrete} roughness={.6} metalness={0} />
       </mesh>
       <FloorGuideGrid bounds={layout.bounds} />
-      <Boxes name="grid-markings" boxes={paint} />
+      <Boxes name="grid-markings" boxes={paint} shadow />
       <Boxes name="parking-bays" boxes={parkBays} />
       {walls.map(({ id, side, edge, base, panels }) => <group key={id}>
         <Boxes name={id + '-base'} boxes={base} />
         <group name={id} userData={{ cutaway: true, side, edge }}>
-          <Boxes name={id + '-panels'} boxes={panels} />
+          <Boxes name={id + '-panels'} boxes={panels} shadow />
         </group>
       </group>)}
       {opening && <group name="shipping-visual-opening" userData={{ presentationOnly: true,
@@ -146,7 +239,7 @@ export const GridWarehouse = memo(function GridWarehouse({ layout, points, softS
       </group>}
       {softShadows && <RackContactShadows racks={layout.racks} />}
       {racks.map(({ id, boxes }) => <group name={id} key={id} userData={{ cutaway: true, gridRack: true }}>
-        <Boxes name={id + '-structure'} boxes={boxes} />
+        <Boxes name={id + '-structure'} boxes={boxes} shadow />
       </group>)}
       <FloorSigns custom={[...signs, ...waitingSign]} />
     </group>

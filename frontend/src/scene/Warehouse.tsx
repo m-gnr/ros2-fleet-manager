@@ -4,7 +4,11 @@ import { FloorSigns } from './FloorSigns'
 import { loadWarehouseDecor } from './warehouseDecor'
 import { innerRack, palletRow, partitions, rearRack, sideRack, wallSections, warehouseSize, type DecorBox } from './warehouseLayout'
 
-export function Boxes({ name, boxes, cutaway = false, unlit = false }: { name: string; boxes: DecorBox[]; cutaway?: boolean; unlit?: boolean }) {
+export function Boxes({ name, boxes, cutaway = false, unlit = false, shadow = false, roughness = .94, metalness = 0 }: {
+  name: string; boxes: DecorBox[]; cutaway?: boolean; unlit?: boolean
+  /** Cast and receive the sun's shadow (only drawn when the canvas has shadows enabled). */
+  shadow?: boolean; roughness?: number; metalness?: number
+}) {
   const mesh = useRef<InstancedMesh>(null)
   useLayoutEffect(() => {
     if (boxes.length === 0 || !mesh.current) return
@@ -24,9 +28,10 @@ export function Boxes({ name, boxes, cutaway = false, unlit = false }: { name: s
 
   if (boxes.length === 0) return null
 
-  return <instancedMesh name={name} userData={{ cutaway }} ref={mesh} args={[undefined, undefined, boxes.length]}>
+  return <instancedMesh name={name} userData={{ cutaway }} ref={mesh} args={[undefined, undefined, boxes.length]}
+    castShadow={shadow} receiveShadow={shadow}>
     <boxGeometry />
-    {unlit ? <meshBasicMaterial /> : <meshStandardMaterial roughness={0.94} metalness={0} />}
+    {unlit ? <meshBasicMaterial /> : <meshStandardMaterial roughness={roughness} metalness={metalness} />}
   </instancedMesh>
 }
 

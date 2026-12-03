@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef } from 'react'
 import { DataTexture, LinearFilter, RGBAFormat } from 'three'
-import type { Mesh } from 'three'
+import type { Group, Mesh } from 'three'
 
 // Visual envelope in metres, based on the ROBOTIS Burger dimensions.
 export const burgerSize = { length: 0.138, width: 0.178, height: 0.192 } as const
@@ -37,10 +37,13 @@ function ContactShadow() {
   </mesh>
 }
 
+// The robot body casts onto the floor; its blob contact shadow stays for the low-quality mode.
+const castAll = (group: Group | null) => group?.traverse(object => { object.castShadow = true })
+
 export const Burger = memo(function Burger({ color, softShadows }: { color: string; softShadows: boolean }) {
   return <>
     {softShadows && <ContactShadow />}
-    <group name="burger-body">
+    <group name="burger-body" ref={castAll}>
       {[0.032, 0.088, 0.136].map(y => <mesh key={y} position={[0, y, 0]}>
         <boxGeometry args={[burgerSize.length, 0.009, 0.128]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.15}

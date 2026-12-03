@@ -81,7 +81,7 @@ test('three live robots and task roles survive camera and label changes', async 
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'scene_frame')?.surface)).toEqual({
     floorGridSegments: 50,
     rackContactShadows: layout.racks.length,
-    shadowMapEnabled: false,
+    shadowMapEnabled: true,
   })
   for (const [id, state, color] of [
     ['robot_alpha', 'idle', 'rgb(100, 116, 139)'],

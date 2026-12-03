@@ -113,7 +113,7 @@ export default function App() {
           <RobotTiles fleet={fleet} robotIds={robotIds} connected={connected} selected={activeId} open={detailsOpen}
             onSelect={toggleRobot} onClose={() => setDetailsOpen(false)} tfRobots={scene.robots} />
           <StationStrip fleet={fleet} connected={connected} />
-          <ActiveTasks fleet={fleet} connected={connected} layout={catalog?.layout}
+          <ActiveTasks fleet={fleet} connected={connected} layout={catalog?.layout} commands={!!catalog?.enabled}
             composer={<TaskComposer key={catalog?.session} catalog={catalog} fleet={fleet} connected={connected} compact draft={draft} onDraft={setDraft} />} />
           <RecentResults fleet={fleet} connected={connected} layout={catalog?.layout} />
         </aside>

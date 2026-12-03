@@ -57,7 +57,7 @@ class SQLiteStore:
                 (robot.robot_id, encode(asdict(robot))),
             )
         tasks = {t.task_id: t for t in core.queue.iter_assignable_tasks()}
-        for collection in (core._active_tasks, core._completed_tasks, core._failed_tasks):
+        for collection in (core._active_tasks, core._completed_tasks, core._failed_tasks, core._canceled_tasks):
             tasks.update(collection)
         tasks.update({t.task_id: t for t in core._pending_preemption_assignments.values()})
         for task in sorted(tasks.values(), key=lambda t: t.status in ("ASSIGNED", "EXECUTING")):

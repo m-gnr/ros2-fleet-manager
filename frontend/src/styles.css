@@ -188,6 +188,19 @@ h1 { font-size: clamp(22px, 2.2vw, 32px); line-height: 1.14; letter-spacing: -0.
 .priority-chip.high { background: #fbe9e9; color: #a32d2d; }
 .priority-chip.medium { background: #fbf0db; color: #9a6312; }
 .side-empty { padding: 14px 12px; color: var(--muted); font-size: 12px; }
+.active-tasks .task-rows li { grid-template-columns: auto minmax(0, 1fr) 14px auto 24px; }
+.task-cancel { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); }
+button.task-cancel:hover, button.task-cancel:focus-visible { border-color: #f0c9c9; background: #fbe9e9; color: #a32d2d; }
+.task-cancel.locked { color: #b5c3c6; }
+.task-cancel.pending { color: #a32d2d; }
+.task-cancel-error { grid-column: 2 / -1; color: #a32d2d; font-size: 11px; }
+.task-rows li.task-confirm { grid-template-columns: auto minmax(0, 1fr) auto auto; background: #fbe9e9; color: #a32d2d; }
+.task-confirm button { height: 26px; padding: 0 9px; border: 1px solid #e4b9b9; border-radius: 6px; background: white; color: #3f5960; font-size: 12px; font-weight: 650; display: flex; align-items: center; gap: 4px; }
+.task-confirm button.danger { border-color: #c45151; background: #c45151; color: white; }
+.task-confirm button:disabled { opacity: .6; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 .task-rows li { grid-template-columns: auto minmax(0, 1fr) 14px auto; }
 .task-main { display: grid; gap: 2px; min-width: 0; }
 .task-main > span { display: flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--ink); }

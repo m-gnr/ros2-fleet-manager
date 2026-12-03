@@ -28,6 +28,8 @@ const task = z.object({
   task_id: z.string(), status: z.string(), priority: z.enum(["HIGH", "MEDIUM", "LOW"]),
   pickup: pose, dropoff: pose, assigned_robot_id: z.string().nullable(),
   created_at_source_seconds: z.number().nullable(), review_hold: z.boolean(),
+  // Operator cancel eligibility is decided by the Fleet Manager (C5 decision 2026-12-03).
+  cancellable: z.boolean().default(false), cancel_pending: z.boolean().default(false),
 });
 
 const station = z.object({

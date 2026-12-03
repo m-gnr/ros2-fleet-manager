@@ -1,8 +1,8 @@
 import {
   Activity, ArrowDownToLine, ArrowUpFromLine, BatteryCharging, Bot, CircleAlert, CircleCheck, CircleX, ClipboardList,
-  Clock, History, ListChecks, Lock, ParkingSquare, PlugZap, ShieldCheck, SkipForward, Truck, UserCheck, Zap,
+  Clock, History, ListChecks, LoaderCircle, Lock, ParkingSquare, PlugZap, ShieldCheck, SkipForward, Truck, UserCheck, X, Zap,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Fleet, Pose } from "./fleet";
 import type { GridLayout } from "./scene/gridLayout";
 import { robotIdentityColor } from "./scene/robotIdentity";
@@ -82,9 +82,35 @@ function pointName(pose: Pose | null, layout: GridLayout | undefined, mapFrame: 
   return point && (point.label ?? point.id);
 }
 
-function TaskRow({ task, layout, mapFrame }: { task: Fleet["tasks"][number]; layout?: GridLayout; mapFrame: string }) {
+type CancelState = { taskId: string; phase: "confirm" | "sending" } | { taskId: string; phase: "error"; message: string };
+
+async function requestCancel(taskId: string, sourceSessionId: string) {
+  const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: crypto.randomUUID(), source_session_id: sourceSessionId }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (response.ok) return;
+  const body = await response.json().catch(() => ({}));
+  throw new Error(typeof body.detail === "string" ? body.detail : "İptal isteği doğrulanamadı");
+}
+
+function TaskRow({ task, layout, mapFrame, cancel, onCancel }: {
+  task: Fleet["tasks"][number]; layout?: GridLayout; mapFrame: string;
+  cancel?: { state?: CancelState; enabled: boolean }; onCancel?: (action: "ask" | "confirm" | "dismiss") => void;
+}) {
   const Icon = statusIcon[task.status] ?? Clock;
   const status = labels[task.status] ?? task.status;
+  if (cancel?.state?.phase === "confirm" || cancel?.state?.phase === "sending") {
+    const sending = cancel.state.phase === "sending";
+    return <li className="task-confirm" data-status={task.status.toLowerCase()}>
+      <CircleAlert size={15} aria-hidden="true" />
+      <span>Görev iptal edilsin mi?</span>
+      <button type="button" className="danger" disabled={sending} onClick={() => onCancel?.("confirm")}>
+        {sending ? <LoaderCircle size={13} className="spin" aria-hidden="true" /> : null}İptal et</button>
+      <button type="button" disabled={sending} onClick={() => onCancel?.("dismiss")}>Vazgeç</button>
+    </li>;
+  }
   const pickup = pointName(task.pickup, layout, mapFrame);
   const dropoff = pointName(task.dropoff, layout, mapFrame);
   return <li data-status={task.status.toLowerCase()} title={`${task.task_id} · ${status}`}>
@@ -97,13 +123,35 @@ function TaskRow({ task, layout, mapFrame }: { task: Fleet["tasks"][number]; lay
     {task.review_hold ? <CircleAlert size={14} className="review" aria-label="İnceleme bekliyor" /> : <i />}
     <span className={`priority-chip ${task.priority.toLowerCase()}`} title={`Öncelik: ${labels[task.priority]}`}>
       <PriorityBars level={{ LOW: 1, MEDIUM: 2, HIGH: 3 }[task.priority]} /><span className="sr-only">{labels[task.priority]}</span></span>
+    {cancel && (task.cancel_pending
+      ? <span className="task-cancel pending" title="İptal ediliyor: robotun durduğu teyit ediliyor" role="status">
+          <LoaderCircle size={14} className="spin" aria-hidden="true" /><span className="sr-only">İptal ediliyor</span></span>
+      : task.cancellable && cancel.enabled
+        ? <button type="button" className="task-cancel" aria-label={`Görevi iptal et: ${task.task_id}`} title="Görevi iptal et"
+            onClick={() => onCancel?.("ask")}><X size={14} /></button>
+        : <span className="task-cancel locked" title={!cancel.enabled ? "Görev girişi kapalı; iptal gönderilemez"
+            : task.priority === "HIGH" ? "Yüksek öncelikli görev iptal edilemez"
+              : "Yük alındı veya robot alıma gitmiyor; iptal edilemez"}><Lock size={12} aria-hidden="true" /></span>)}
+    {cancel?.state?.phase === "error" && <small className="task-cancel-error" role="alert">{cancel.state.message}</small>}
   </li>;
 }
 
-export function ActiveTasks({ fleet, connected, composer, layout }: {
-  fleet: Fleet | null; connected: boolean; composer: ReactNode; layout?: GridLayout;
+export function ActiveTasks({ fleet, connected, composer, layout, commands = false }: {
+  fleet: Fleet | null; connected: boolean; composer: ReactNode; layout?: GridLayout; commands?: boolean;
 }) {
+  const [cancelState, setCancelState] = useState<CancelState>();
   const tasks = (fleet?.tasks ?? []).filter(task => !terminal.has(task.status));
+  const onCancel = (taskId: string) => async (action: "ask" | "confirm" | "dismiss") => {
+    if (action === "ask") return setCancelState({ taskId, phase: "confirm" });
+    if (action === "dismiss" || !fleet) return setCancelState(undefined);
+    setCancelState({ taskId, phase: "sending" });
+    try {
+      await requestCancel(taskId, fleet.source_session_id);
+      setCancelState(undefined);
+    } catch (error) {
+      setCancelState({ taskId, phase: "error", message: error instanceof Error ? error.message : "İptal isteği doğrulanamadı" });
+    }
+  };
   const running = tasks.filter(task => task.status !== "QUEUED").length;
   return <section className="card side-panel active-tasks" aria-labelledby="active-tasks-heading">
     <div className="side-heading"><h2 id="active-tasks-heading"><ClipboardList size={15} aria-hidden="true" /> Aktif görevler</h2>
@@ -111,7 +159,9 @@ export function ActiveTasks({ fleet, connected, composer, layout }: {
         <Truck size={13} aria-label="Yürütülen" />{running}<Clock size={13} aria-label="Kuyrukta" />{tasks.length - running}</span></div>
     {composer}
     {tasks.length ? <ul className="task-rows">
-      {tasks.map(task => <TaskRow key={task.task_id} task={task} layout={layout} mapFrame={fleet!.map_frame} />)}
+      {tasks.map(task => <TaskRow key={task.task_id} task={task} layout={layout} mapFrame={fleet!.map_frame}
+        cancel={{ enabled: connected && commands, state: cancelState?.taskId === task.task_id ? cancelState : undefined }}
+        onCancel={onCancel(task.task_id)} />)}
     </ul> : <p className="side-empty">Aktif görev yok</p>}
   </section>;
 }

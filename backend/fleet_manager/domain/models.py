@@ -56,6 +56,8 @@ class Task:
     created_at: float = 0.0
     status: TaskStatus = TaskStatus.QUEUED
     preemption_count: int = 0
+    # Operator cancel in flight (C5 operator cancel decision); its PREEMPTED result ends as CANCELED.
+    operator_cancel_requested: bool = False
     assigned_robot_id: Optional[str] = None
     assignment_epoch: Optional[int] = None
     goal_uuid: Optional[str] = None

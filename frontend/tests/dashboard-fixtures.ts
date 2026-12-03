@@ -20,7 +20,7 @@ export const fixture: Fleet = {
   schema_version: 1, backend_session_id: backend, source_session_id: producer, sequence: 8,
   generated_at_utc: "2026-11-06T16:00:00Z", map_frame: "map", robots: [valid, invalid],
   tasks: [{ task_id: "task_test", status: "ASSIGNED", priority: "HIGH", pickup: pose, dropoff: pose,
-    assigned_robot_id: "robot_beta", created_at_source_seconds: 4, review_hold: false }],
+    assigned_robot_id: "robot_beta", created_at_source_seconds: 4, review_hold: false, cancellable: false, cancel_pending: false }],
   task_counts: { total: 1, queued: 0, active: 1 },
   stations: [{ station_id: "dock_test", station_type: "CHARGING", pose: { ...pose, x: 1 },
     state: "OCCUPIED", reserved_by_robot_id: "robot_alpha", occupied_by_robot_id: "robot_alpha",

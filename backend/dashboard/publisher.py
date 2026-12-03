@@ -119,21 +119,22 @@ def project(sample, source_session_id, sequence, generated_at):
               for r in core.tracker.list_robots()}
     active = core._active_tasks
     pending = core._pending_preemption_assignments
-    completed, failed = core._completed_tasks, core._failed_tasks
+    completed, failed, canceled = core._completed_tasks, core._failed_tasks, core._canceled_tasks
     # Active assignments first, then the existing dispatch queue and retained terminal records.
     entries = chain(active.values(), core.queue.iter_assignable_tasks(), pending.values(),
-                    reversed(completed.values()), reversed(failed.values()))
+                    reversed(completed.values()), reversed(canceled.values()), reversed(failed.values()))
     tasks = tuple(
         Task(task_id=t.task_id, status=t.status.value, priority=TaskPriority(t.priority).name.removeprefix("PRIORITY_"),
              pickup=_pose(t.pickup_pose), dropoff=_pose(t.dropoff_pose), assigned_robot_id=t.assigned_robot_id,
-             created_at_source_seconds=t.created_at or None, review_hold=core.has_review_hold(t.task_id))
+             created_at_source_seconds=t.created_at or None, review_hold=core.has_review_hold(t.task_id),
+             cancellable=core.operator_cancel_block(t.task_id) is None, cancel_pending=t.operator_cancel_requested)
         for t in islice(entries, MAX_TASKS)
     )
     queued = len(core.queue) + len(pending)
     return FleetSnapshot(
         source_session_id=source_session_id, sequence=sequence, generated_at_utc=generated_at,
         robots=tuple(robots.values()), tasks=tasks,
-        task_counts=TaskCounts(total=len(active) + queued + len(completed) + len(failed),
+        task_counts=TaskCounts(total=len(active) + queued + len(completed) + len(failed) + len(canceled),
                                active=len(active), queued=queued),
         stations=tuple(_station(s, robots) for s in core.reservations.list_stations()),
     )

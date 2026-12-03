@@ -26,6 +26,27 @@ class TaskRequest(BaseModel):
     priority: Literal["LOW", "MEDIUM", "HIGH"]
 
 
+class CancelRequest(BaseModel):
+    """Operator cancel (C5 decision 2026-12-03); rules live in FleetManagerCore.operator_cancel_block."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    action: Literal["cancel"]
+    request_id: str = Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+    source_session_id: str = Field(min_length=1, max_length=128)
+    task_id: str = Field(min_length=1, max_length=128)
+
+
+CANCEL_REFUSALS = {
+    "NOT_OPEN": "Görev artık açık değil",
+    "HIGH_PRIORITY": "Yüksek öncelikli görev iptal edilemez",
+    "REVIEW_HOLD": "İnceleme bekleyen görev iptal edilemez",
+    "CANCEL_PENDING": "İptal zaten sürüyor",
+    "ROBOT_UNAVAILABLE": "Robot oturumu kullanılamıyor",
+    "PREEMPTION_PENDING": "Robotta öncelik değişimi sürüyor",
+    "LOADED": "Yük alındı, görev iptal edilemez",
+    "NOT_PICKUP_LEG": "Robot alım noktasına gitmiyor, görev iptal edilemez",
+}
+
+
 def endpoints(config, request):
     catalog = {point.id: point for point in config.warehouse.transfer_points}
     if request.pickup_id == request.dropoff_id:
@@ -50,6 +71,11 @@ async def send_task(path, request):
         await writer.wait_closed()
 
 
+class _Reply(Exception):
+    def __init__(self, response):
+        self.response = response
+
+
 @asynccontextmanager
 async def task_server(consumer, path, config, session):
     """All state changes remain SUBMIT_TASK events owned by FleetEventLoop."""
@@ -59,6 +85,20 @@ async def task_server(consumer, path, config, session):
     lock = asyncio.Lock()
     clients = set()
 
+    async def cancel(request):
+        if request.source_session_id != session:
+            raise ValueError("Filo oturumu değişti")
+        async with lock:
+            outcome = await consumer.submit(Event("OPERATOR_CANCEL", dict(task_id=request.task_id),
+                                                  event_id="dashboard-cancel-" + request.request_id))
+            if outcome == "REJECTED":
+                reason = consumer.core.operator_cancel_block(request.task_id) or "NOT_OPEN"
+                return dict(task_id=request.task_id, error=CANCEL_REFUSALS.get(reason, CANCEL_REFUSALS["NOT_OPEN"]),
+                            reason=reason)
+            canceled = request.task_id in consumer.core._canceled_tasks
+            return dict(task_id=request.task_id,
+                        outcome="DUPLICATE" if outcome == "DUPLICATE" else "CANCELED" if canceled else "CANCEL_REQUESTED")
+
     async def handle(reader, writer):
         task = asyncio.current_task()
         if len(clients) >= 8:
@@ -67,6 +107,9 @@ async def task_server(consumer, path, config, session):
         clients.add(task)
         try:
             raw = await asyncio.wait_for(reader.readline(), timeout=3)
+            if json.loads(raw).get("action") == "cancel":
+                response = await cancel(CancelRequest.model_validate_json(raw))
+                raise _Reply(response)
             request = TaskRequest.model_validate_json(raw)
             if request.source_session_id != session or request.profile_digest != profile_digest(config):
                 raise ValueError("Filo oturumu değişti. Nokta listesini yenileyin")
@@ -88,6 +131,8 @@ async def task_server(consumer, path, config, session):
                         priority=priority, created_at=time.monotonic(),
                     ), event_id='dashboard-' + request.request_id))
             response = dict(task_id=task_id, outcome=outcome)
+        except _Reply as reply:
+            response = reply.response
         except (ValueError, ValidationError, asyncio.TimeoutError):
             response = dict(error="Görev isteği, nokta seçimi veya filo oturumu geçersiz")
         except Exception:

@@ -247,8 +247,36 @@ def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene
             raise HTTPException(409, response["error"])
         return JSONResponse(response, status_code=200 if response["outcome"] == "DUPLICATE" else 201)
 
+    async def cancel_task(task_id: str, request: Request):
+        from .task_ingress import MAX_REQUEST_BYTES, CancelRequest, send_task
+
+        if request.headers.get("origin") not in origins or request.headers.get("content-type") != "application/json":
+            raise HTTPException(403, "Exact browser origin and JSON content type required")
+        payload = warehouse_payload()
+        if task_socket is None or payload.get("source_session_id") is None:
+            raise HTTPException(503, "Task ingress unavailable")
+        raw = await request.body()
+        if len(raw) > MAX_REQUEST_BYTES:
+            raise HTTPException(413, "Cancel request too large")
+        try:
+            body = json.loads(raw)
+            command = CancelRequest.model_validate({**body, "action": "cancel", "task_id": task_id})
+        except (TypeError, ValueError, ValidationError) as error:
+            raise HTTPException(422, "Invalid cancel request") from error
+        if command.source_session_id != payload["source_session_id"]:
+            raise HTTPException(409, "Fleet session changed")
+        try:
+            response = await asyncio.wait_for(send_task(task_socket, command), timeout=6)
+        except (OSError, ValueError, asyncio.TimeoutError) as error:
+            raise HTTPException(503, "Cancel acknowledgement unavailable. Retry with the same request ID") from error
+        if "error" in response:
+            raise HTTPException(409, response["error"])
+        return JSONResponse(response, status_code=200 if response["outcome"] == "DUPLICATE" else 202
+                            if response["outcome"] == "CANCEL_REQUESTED" else 200)
+
     if task_socket is not None:
         app.add_api_route("/api/tasks", submit_task, methods=["POST"])
+        app.add_api_route("/api/tasks/{task_id}/cancel", cancel_task, methods=["POST"])
 
     @app.get("/api/warehouse-costmap")
     async def warehouse_costmap():

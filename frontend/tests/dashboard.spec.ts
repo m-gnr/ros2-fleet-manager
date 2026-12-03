@@ -1040,3 +1040,50 @@ test("picks endpoints by location name, pulses hovered bays and previews the pic
   await expect.poll(preview).toBeNull();
   await expect(bay("pick_A1")).not.toHaveAttribute("data-selected");
 });
+
+test("cancels an unloaded task after confirmation, shows the stop wait and keeps HIGH locked", async ({ page }) => {
+  const { staticWarehouse } = await import("../src/scene/warehouseProfile.generated");
+  await page.route("**/api/task-catalog", route => route.fulfill({ json: {
+    layout: staticWarehouse.layout, enabled: true, profile_digest: staticWarehouse.profile_digest,
+    backend_session_id: backend, source_session_id: producer,
+  } }));
+  const low = { ...fixture.tasks[0], task_id: "web-low", priority: "LOW" as const, assigned_robot_id: "robot_alpha",
+    status: "EXECUTING", cancellable: true };
+  const queued = { ...low, task_id: "web-queued", status: "QUEUED", assigned_robot_id: null };
+  const snapshot = { ...fixture, tasks: [low, queued, fixture.tasks[0]] };
+  let socket!: WebSocketRoute;
+  await feed(page, route => { socket = route; route.send(JSON.stringify(snapshot)); });
+  const requests: { url: string; body: Record<string, string> }[] = [];
+  await page.route("**/api/tasks/*/cancel", async route => {
+    const body = route.request().postDataJSON();
+    requests.push({ url: route.request().url(), body });
+    if (route.request().url().includes("web-queued")) {
+      await route.fulfill({ status: 409, json: { detail: "Görev artık açık değil" } });
+    } else await route.fulfill({ status: 202, json: { task_id: "web-low", outcome: "CANCEL_REQUESTED" } });
+  });
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: "Aktif görevler" });
+  await expect(panel.getByRole("button", { name: "Görevi iptal et: web-low" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Görevi iptal et: task_test" })).toHaveCount(0);
+  await expect(panel.locator(".task-cancel.locked")).toHaveAttribute("title", "Yüksek öncelikli görev iptal edilemez");
+  await panel.getByRole("button", { name: "Görevi iptal et: web-low" }).click();
+  await expect(panel.getByText("Görev iptal edilsin mi?")).toBeVisible();
+  await panel.getByRole("button", { name: "Vazgeç" }).click();
+  expect(requests).toHaveLength(0);
+  await panel.getByRole("button", { name: "Görevi iptal et: web-low" }).click();
+  await panel.getByRole("button", { name: "İptal et", exact: true }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0].url).toMatch(/\/api\/tasks\/web-low\/cancel$/);
+  expect(requests[0].body.source_session_id).toBe(producer);
+  expect(requests[0].body.request_id).toMatch(/^[0-9a-f-]{36}$/);
+  socket.send(JSON.stringify({ ...snapshot, sequence: snapshot.sequence + 1,
+    tasks: [{ ...low, cancellable: false, cancel_pending: true }, queued, fixture.tasks[0]] }));
+  await expect(panel.getByRole("status").filter({ hasText: "İptal ediliyor" })).toBeAttached();
+  await expect(panel.getByRole("button", { name: "Görevi iptal et: web-low" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Görevi iptal et: web-queued" }).click();
+  await panel.getByRole("button", { name: "İptal et", exact: true }).click();
+  await expect(panel.getByRole("alert")).toHaveText("Görev artık açık değil");
+  socket.send(JSON.stringify({ ...snapshot, sequence: snapshot.sequence + 2,
+    tasks: [{ ...low, status: "CANCELED", cancellable: false, cancel_pending: false }, fixture.tasks[0]] }));
+  await expect(page.getByRole("region", { name: "Son sonuçlar" }).getByTitle("web-low · İptal edildi")).toBeVisible();
+});

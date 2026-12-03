@@ -81,6 +81,7 @@ class FleetManagerCore:
         # History of completed / failed tasks
         self._completed_tasks: Dict[str, Task] = {}
         self._failed_tasks: Dict[str, Task] = {}
+        self._canceled_tasks: Dict[str, Task] = {}
 
         # Tasks held for review due to explicit goal rejection (C3.3.2-DEC-03)
         self._review_holds: Dict[str, dict] = {}
@@ -377,6 +378,16 @@ class FleetManagerCore:
                 self.station_dispatch.park_due.add(robot_id)
             return True, task
 
+        elif result_status == TaskResultStatus.STATUS_PREEMPTED and task.operator_cancel_requested:
+            # Operator cancel: confirmed stop ends the task; no counter, no requeue, no reassignment.
+            task.status = TaskStatus.CANCELED
+            self._canceled_tasks[task_id] = task
+            robot.active_goal_uuid = None
+            robot.current_task_id = None
+            if self.station_dispatch is not None:
+                self.station_dispatch.park_due.add(robot_id)
+            return True, task
+
         elif result_status == TaskResultStatus.STATUS_PREEMPTED:
             # Safe Preemption Handshake Completion:
             # 1. Increment victim task preemption_count
@@ -415,6 +426,60 @@ class FleetManagerCore:
             return True, task
 
         return False, None
+
+    # -------------------------------------------------------------------------
+    # Operator Cancel (C5 operator cancel decision, 2026-12-03)
+    # -------------------------------------------------------------------------
+    def operator_cancel_block(self, task_id: str) -> Optional[str]:
+        """Return why the operator may not cancel this task now, or None when allowed.
+
+        Mirrors the Executor's cancel acceptance (pickup leg, unloaded, not HIGH) so the
+        dashboard never offers a cancel the robot would refuse.
+        """
+        queued = self.queue.get(task_id)
+        task = queued or self._active_tasks.get(task_id)
+        if task is None:
+            return "NOT_OPEN"
+        if task.priority == TaskPriority.PRIORITY_HIGH:
+            return "HIGH_PRIORITY"
+        if queued is not None:
+            return "REVIEW_HOLD" if self.has_review_hold(task_id) else None
+        if task.operator_cancel_requested:
+            return "CANCEL_PENDING"
+        robot = self.tracker.get_robot(task.assigned_robot_id)
+        if robot is None or robot.session_blocked:
+            return "ROBOT_UNAVAILABLE"
+        if robot.robot_id in self._pending_preemption_assignments:
+            return "PREEMPTION_PENDING"
+        if robot.is_loaded:
+            return "LOADED"
+        if robot.current_task_id != task_id or robot.current_phase != TaskPhase.PHASE_MOVING_TO_PICKUP:
+            return "NOT_PICKUP_LEG"
+        return None
+
+    def request_operator_cancel(self, task_id: str) -> Optional[str]:
+        """Cancel a queued task now, or mark an active one for the Executor cancel handshake.
+
+        Returns the block reason when refused; the caller decides how to report it.
+        """
+        reason = self.operator_cancel_block(task_id)
+        if reason is not None:
+            return reason
+        queued = self.queue.remove(task_id)
+        if queued is not None:
+            queued.status = TaskStatus.CANCELED
+            self._canceled_tasks[task_id] = queued
+        else:
+            self._active_tasks[task_id].operator_cancel_requested = True
+        return None
+
+    def decline_operator_cancel(self, robot_id: str) -> bool:
+        """Executor refused the cancel: the task keeps running."""
+        task = self._active_tasks_by_robot.get(robot_id)
+        if task is None or not task.operator_cancel_requested:
+            return False
+        task.operator_cancel_requested = False
+        return True
 
     # -------------------------------------------------------------------------
     # Scheduling Cycle
@@ -479,6 +544,7 @@ class FleetManagerCore:
                     r for r in self.tracker.list_robots()
                     if r.robot_id in self._active_tasks_by_robot
                     and r.robot_id not in self._pending_preemption_assignments
+                    and not self._active_tasks_by_robot[r.robot_id].operator_cancel_requested
                 ]
                 preemption = self.scheduler.select_preemption_candidate(
                     high_task=task,

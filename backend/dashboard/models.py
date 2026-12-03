@@ -50,6 +50,9 @@ class Task(DisplayModel):
     assigned_robot_id: str | None
     created_at_source_seconds: float | None
     review_hold: bool
+    # Operator cancel (C5 decision 2026-12-03): computed by the Fleet Manager, never guessed by the UI.
+    cancellable: bool = False
+    cancel_pending: bool = False
 
 
 class Station(DisplayModel):

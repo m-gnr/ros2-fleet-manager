@@ -297,6 +297,9 @@ class FleetEventLoop:
             if self.store.connection.execute("SELECT 1 FROM tasks WHERE task_id=?", (p["task_id"],)).fetchone():
                 raise ValueError("task_id already exists in this scenario")
             core.submit_task(**p)
+        elif kind == "OPERATOR_CANCEL":
+            if core.request_operator_cancel(p["task_id"]) is not None:
+                return "REJECTED", stream, seq
         elif kind == "TICK":
             if self._route_planning is None:
                 core.schedule_tick(**p)
@@ -354,9 +357,14 @@ class FleetEventLoop:
                     "SELECT command_id FROM outbox_events WHERE kind='CANCEL_TASK' AND goal_uuid=? ORDER BY sequence DESC LIMIT 1",
                     (p["goal_uuid"],),
                 ).fetchone()
-                if pending is None or latest is None or p["cancel_command_id"] != latest[0]:
+                if (pending is None and not task.operator_cancel_requested) or latest is None \
+                        or p["cancel_command_id"] != latest[0]:
                     return "STALE", stream, seq
-                if not p["accepted"]:
+                if pending is None:
+                    # Operator cancel: acceptance alone ends nothing; only the matched PREEMPTED result does.
+                    if not p["accepted"]:
+                        core.decline_operator_cancel(p["robot_id"])
+                elif not p["accepted"]:
                     core._pending_preemption_assignments.pop(p["robot_id"])
                     core.queue.enqueue(pending)
             else:
@@ -453,7 +461,8 @@ class FleetEventLoop:
         return bool(task and task.goal_uuid == command["goal_uuid"]
                     and task.assignment_epoch == command["assignment_epoch"]
                     and (command["kind"] != "CANCEL_TASK"
-                         or task.assigned_robot_id in self._core._pending_preemption_assignments))
+                         or task.assigned_robot_id in self._core._pending_preemption_assignments
+                         or task.operator_cancel_requested))
 
     def _station_send_allowed(self, command, now):
         from json import loads
@@ -490,6 +499,16 @@ class FleetEventLoop:
         for robot_id in candidate._pending_preemption_assignments:
             if robot_id not in self._core._pending_preemption_assignments:
                 self.store.add_command("CANCEL_TASK", candidate._active_tasks_by_robot[robot_id])
+        for task_id, task in candidate._active_tasks.items():
+            old = self._core._active_tasks.get(task_id)
+            was_requested = bool(old and old.operator_cancel_requested)
+            if task.operator_cancel_requested and not was_requested:
+                self.store.add_command("CANCEL_TASK", task)
+            elif was_requested and not task.operator_cancel_requested:
+                self.store.connection.execute(
+                    "UPDATE outbox_events SET state='SUPERSEDED' WHERE goal_uuid=? AND kind='CANCEL_TASK' "
+                    "AND state IN ('PENDING','RETRY')", (task.goal_uuid,),
+                )
         if candidate.station_dispatch is not None:
             self._station_commands(self._core.station_dispatch, candidate.station_dispatch)
 

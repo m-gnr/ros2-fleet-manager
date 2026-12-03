@@ -6,10 +6,10 @@ import { useState, type ReactNode } from "react";
 import type { Fleet, Pose } from "./fleet";
 import type { GridLayout } from "./scene/gridLayout";
 import { robotIdentityColor } from "./scene/robotIdentity";
-import { labels } from "./presentation";
+import { isRequeued, labels } from "./presentation";
 import { PriorityBars } from "./TaskComposer";
 
-const shortName = (id: string) => id.replace(/^robot_/, "");
+export const shortName = (id: string) => id.replace(/^robot_/, "");
 
 function Stat({ label, value, total, description, tone, icon: Icon }: {
   label: string; value: number | null; total?: number; description: string; tone: string; icon: typeof Bot;
@@ -35,7 +35,9 @@ export function FleetStats({ fleet, connected }: { fleet: Fleet | null; connecte
   </dl>;
 }
 
-const terminal = new Set(["COMPLETED", "FAILED", "PREEMPTED", "CANCELED"]);
+// PREEMPTED is not a result: the Fleet Manager requeues the task with its original created_at.
+const terminal = new Set(["COMPLETED", "FAILED", "CANCELED"]);
+const waiting = new Set(["QUEUED", "PREEMPTED"]);
 const statusIcon: Record<string, typeof Bot> = {
   QUEUED: Clock, ASSIGNED: UserCheck, EXECUTING: Truck,
   COMPLETED: CircleCheck, FAILED: CircleX, PREEMPTED: SkipForward, CANCELED: CircleX,
@@ -46,7 +48,8 @@ const stationGroups = [
   { type: "SAFE_WAITING", label: "Güvenli bekleme", icon: ShieldCheck },
 ] as const;
 
-export function StationStrip({ fleet, connected }: { fleet: Fleet | null; connected: boolean }) {
+/** Overview occupancy strip; a cell opens the station in the Stations tab (3 Dec 2026). */
+export function StationStrip({ fleet, connected, onSelect }: { fleet: Fleet | null; connected: boolean; onSelect?: (id: string) => void }) {
   const stations = fleet?.stations ?? [];
   const free = stations.filter(station => station.state === "FREE").length;
   return <section className="card side-panel station-strip" aria-labelledby="stations-heading">
@@ -63,12 +66,12 @@ export function StationStrip({ fleet, connected }: { fleet: Fleet | null; connec
             const charging = connected && station.charging === "CHARGING" && station.charging_robot_id === owner;
             const title = [station.station_id, labels[station.state], owner, charging && labels.CHARGING,
               !connected && "son eşitleme"].filter(Boolean).join(" · ");
-            return <li key={station.station_id} className="station-cell" data-state={station.state.toLowerCase()}
-              data-stale={!connected || undefined} title={title} aria-label={title}>
+            return <li key={station.station_id}><button type="button" className="station-cell" data-state={station.state.toLowerCase()}
+              data-stale={!connected || undefined} title={title} aria-label={title} onClick={() => onSelect?.(station.station_id)}>
               {station.state === "BLOCKED" ? <Lock size={11} aria-hidden="true" />
                 : charging ? <Zap size={11} aria-hidden="true" style={{ color: owner ? robotIdentityColor(owner) : undefined }} />
                   : owner ? <b style={{ color: robotIdentityColor(owner) }}>{shortName(owner)[0].toUpperCase()}</b> : null}
-            </li>;
+            </button></li>;
           })}</ul>
         </div>;
       })}
@@ -76,13 +79,13 @@ export function StationStrip({ fleet, connected }: { fleet: Fleet | null; connec
   </section>;
 }
 
-function pointName(pose: Pose | null, layout: GridLayout | undefined, mapFrame: string) {
+export function pointName(pose: Pose | null, layout: GridLayout | undefined, mapFrame: string) {
   if (!pose || !layout || pose.frame_id !== mapFrame) return undefined;
   const point = layout.transfer_points.find(point => point.pose.x === pose.x && point.pose.y === pose.y);
   return point && (point.label ?? point.id);
 }
 
-type CancelState = { taskId: string; phase: "confirm" | "sending" } | { taskId: string; phase: "error"; message: string };
+export type CancelState = { taskId: string; phase: "confirm" | "sending" } | { taskId: string; phase: "error"; message: string };
 
 async function requestCancel(taskId: string, sourceSessionId: string) {
   const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, {
@@ -95,9 +98,18 @@ async function requestCancel(taskId: string, sourceSessionId: string) {
   throw new Error(typeof body.detail === "string" ? body.detail : "İptal isteği doğrulanamadı");
 }
 
-function TaskRow({ task, layout, mapFrame, cancel, onCancel }: {
+function TaskMain({ onOpen, label, children }: { onOpen?: () => void; label: string; children: ReactNode }) {
+  return onOpen ? <button type="button" className="task-main task-open" onClick={onOpen} title={label}>{children}</button>
+    : <span className="task-main">{children}</span>;
+}
+
+export function TaskRow({ task, layout, mapFrame, cancel, onCancel, extra, onOpen }: {
   task: Fleet["tasks"][number]; layout?: GridLayout; mapFrame: string;
   cancel?: { state?: CancelState; enabled: boolean }; onCancel?: (action: "ask" | "confirm" | "dismiss") => void;
+  /** Optional third line used by the tasks tab (phase, requeue note, duration). */
+  extra?: ReactNode;
+  /** Makes the row body a button that opens the task detail (finished tasks in the tasks tab). */
+  onOpen?: () => void;
 }) {
   const Icon = statusIcon[task.status] ?? Clock;
   const status = labels[task.status] ?? task.status;
@@ -115,11 +127,12 @@ function TaskRow({ task, layout, mapFrame, cancel, onCancel }: {
   const dropoff = pointName(task.dropoff, layout, mapFrame);
   return <li data-status={task.status.toLowerCase()} title={`${task.task_id} · ${status}`}>
     <Icon size={15} aria-label={status} />
-    <span className="task-main">
+    <TaskMain onOpen={onOpen} label={`Ayrıntıyı aç: ${task.task_id}`}>
       <span><strong>{task.assigned_robot_id ? shortName(task.assigned_robot_id) : task.status === "QUEUED" ? "Kuyrukta" : "—"}</strong>
         <small className="task-id">{task.task_id.replace(/^web-/, "")}</small></span>
       {pickup && dropoff && <small className="task-route"><ArrowUpFromLine size={11} aria-label="Alım" />{pickup}
-        <ArrowDownToLine size={11} aria-label="Teslim" />{dropoff}</small>}</span>
+        <ArrowDownToLine size={11} aria-label="Teslim" />{dropoff}</small>}
+      {extra && <small className="task-extra">{extra}</small>}</TaskMain>
     {task.review_hold ? <CircleAlert size={14} className="review" aria-label="İnceleme bekliyor" /> : <i />}
     <span className={`priority-chip ${task.priority.toLowerCase()}`} title={`Öncelik: ${labels[task.priority]}`}>
       <PriorityBars level={{ LOW: 1, MEDIUM: 2, HIGH: 3 }[task.priority]} /><span className="sr-only">{labels[task.priority]}</span></span>
@@ -136,11 +149,9 @@ function TaskRow({ task, layout, mapFrame, cancel, onCancel }: {
   </li>;
 }
 
-export function ActiveTasks({ fleet, connected, composer, layout, commands = false }: {
-  fleet: Fleet | null; connected: boolean; composer: ReactNode; layout?: GridLayout; commands?: boolean;
-}) {
+/** Shared operator-cancel flow: one confirmation at a time, keyed by task. */
+export function useTaskCancel(fleet: Fleet | null) {
   const [cancelState, setCancelState] = useState<CancelState>();
-  const tasks = (fleet?.tasks ?? []).filter(task => !terminal.has(task.status));
   const onCancel = (taskId: string) => async (action: "ask" | "confirm" | "dismiss") => {
     if (action === "ask") return setCancelState({ taskId, phase: "confirm" });
     if (action === "dismiss" || !fleet) return setCancelState(undefined);
@@ -152,7 +163,15 @@ export function ActiveTasks({ fleet, connected, composer, layout, commands = fal
       setCancelState({ taskId, phase: "error", message: error instanceof Error ? error.message : "İptal isteği doğrulanamadı" });
     }
   };
-  const running = tasks.filter(task => task.status !== "QUEUED").length;
+  return [cancelState, onCancel] as const;
+}
+
+export function ActiveTasks({ fleet, connected, composer, layout, commands = false }: {
+  fleet: Fleet | null; connected: boolean; composer: ReactNode; layout?: GridLayout; commands?: boolean;
+}) {
+  const [cancelState, onCancel] = useTaskCancel(fleet);
+  const tasks = (fleet?.tasks ?? []).filter(task => !terminal.has(task.status));
+  const running = tasks.filter(task => !waiting.has(task.status)).length;
   return <section className="card side-panel active-tasks" aria-labelledby="active-tasks-heading">
     <div className="side-heading"><h2 id="active-tasks-heading"><ClipboardList size={15} aria-hidden="true" /> Aktif görevler</h2>
       <span className="task-counts" title={connected ? "Yürütülen · kuyrukta" : "Son eşitleme"}>
@@ -161,7 +180,8 @@ export function ActiveTasks({ fleet, connected, composer, layout, commands = fal
     {tasks.length ? <ul className="task-rows">
       {tasks.map(task => <TaskRow key={task.task_id} task={task} layout={layout} mapFrame={fleet!.map_frame}
         cancel={{ enabled: connected && commands, state: cancelState?.taskId === task.task_id ? cancelState : undefined }}
-        onCancel={onCancel(task.task_id)} />)}
+        onCancel={onCancel(task.task_id)} extra={isRequeued(task)
+          ? <><SkipForward size={11} aria-hidden="true" />Kesildi, yeniden kuyrukta</> : undefined} />)}
     </ul> : <p className="side-empty">Aktif görev yok</p>}
   </section>;
 }

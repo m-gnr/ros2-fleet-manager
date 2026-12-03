@@ -54,6 +54,20 @@ class Task(DisplayModel):
     # Operator cancel (C5 decision 2026-12-03): computed by the Fleet Manager, never guessed by the UI.
     cancellable: bool = False
     cancel_pending: bool = False
+    # Display-only lifecycle record (C5 tasks tab); sim times are Gazebo /clock ns as strings.
+    preemption_count: int = Field(default=0, ge=0)
+    created_sim_ns: str | None = None
+    first_assigned_sim_ns: str | None = None
+    assigned_sim_ns: str | None = None
+    started_sim_ns: str | None = None
+    finished_sim_ns: str | None = None
+    start_energy_wh: float | None = Field(default=None, ge=0)
+    start_soc_percent: float | None = Field(default=None, ge=0, le=100)
+    end_energy_wh: float | None = Field(default=None, ge=0)
+    end_soc_percent: float | None = Field(default=None, ge=0, le=100)
+    planned_distance_m: float | None = Field(default=None, ge=0)
+    planned_transport_wh: float | None = Field(default=None, ge=0)
+    failure_reason: str | None = Field(default=None, max_length=500)
 
 
 class Station(DisplayModel):

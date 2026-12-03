@@ -115,6 +115,16 @@ def _station(station, robots):
     )
 
 
+def _lifecycle(task):
+    stamps = ("created_sim_ns", "first_assigned_sim_ns", "assigned_sim_ns", "started_sim_ns", "finished_sim_ns")
+    values = {name: str(getattr(task, name)) if getattr(task, name) else None for name in stamps}
+    for name in ("start_energy_wh", "start_soc_percent", "end_energy_wh", "end_soc_percent",
+                 "planned_distance_m", "planned_transport_wh"):
+        values[name] = getattr(task, name)
+    values["failure_reason"] = task.failure_reason[:500] if task.failure_reason else None
+    return values
+
+
 def project(sample, source_session_id, sequence, generated_at):
     core, telemetry, now, sim_ns = sample
     robots = {r.robot_id: _robot(core, r, telemetry.get(r.robot_id), now, sim_ns)
@@ -129,7 +139,8 @@ def project(sample, source_session_id, sequence, generated_at):
         Task(task_id=t.task_id, status=t.status.value, priority=TaskPriority(t.priority).name.removeprefix("PRIORITY_"),
              pickup=_pose(t.pickup_pose), dropoff=_pose(t.dropoff_pose), assigned_robot_id=t.assigned_robot_id,
              created_at_source_seconds=t.created_at or None, review_hold=core.has_review_hold(t.task_id),
-             cancellable=core.operator_cancel_block(t.task_id) is None, cancel_pending=t.operator_cancel_requested)
+             cancellable=core.operator_cancel_block(t.task_id) is None, cancel_pending=t.operator_cancel_requested,
+             preemption_count=t.preemption_count, **_lifecycle(t))
         for t in islice(entries, MAX_TASKS)
     )
     queued = len(core.queue) + len(pending)

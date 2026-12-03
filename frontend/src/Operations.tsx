@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Activity, BatteryCharging, Bot, ChevronRight, CircleAlert, ClipboardList, MapPin, PlugZap, Radio, Route, X } from "lucide-react";
+import { BatteryCharging, Bot, ChevronRight, CircleAlert, Radio } from "lucide-react";
 import { robotVisualState, type RobotVisualState } from "./scene/robotPresentation";
 import type { Telemetry } from "./scene/telemetry";
 import type { Fleet, Reliability, Robot } from "./fleet";
@@ -28,17 +28,17 @@ export function EmptyState({ title, detail }: { title: string; detail: string })
   return <div className="empty"><Radio size={24} /><strong>{title}</strong><p>{detail}</p></div>;
 }
 
-function ownedStations(robot: Robot | undefined, stations: Fleet["stations"]) {
+export function ownedStations(robot: Robot | undefined, stations: Fleet["stations"]) {
   return robot ? stations.filter(station => station.reserved_by_robot_id === robot.robot_id ||
     station.occupied_by_robot_id === robot.robot_id) : [];
 }
 
-function planStatus(plan: Telemetry["path"] | undefined) {
+export function planStatus(plan: Telemetry["path"] | undefined) {
   return plan?.points ? <>Güncel <small className="tag" title="Aktif Nav2 hedefiyle ilişki doğrulanmadı">Durum B</small></>
     : plan ? "Bayat / Gizli" : "Plan yok";
 }
 
-function TelemetryWarning({ robot, connected }: { robot: Robot; connected: boolean }) {
+export function TelemetryWarning({ robot, connected }: { robot: Robot; connected: boolean }) {
   if (connected && robot.telemetry === "LIVE" && robot.pose_reliability === "LIVE" && robot.battery_reliability === "LIVE") return null;
   return <div className="detail-warning"><CircleAlert size={16} /><span>
     {robot.telemetry === "BLOCKED" ? "Kaynak oturumu değişti. Telemetri blokeli."
@@ -47,9 +47,9 @@ function TelemetryWarning({ robot, connected }: { robot: Robot; connected: boole
   </span></div>;
 }
 
-function StationOwnership({ resources, connected }: { resources: Fleet["stations"]; connected: boolean }) {
+export function StationOwnership({ resources, connected }: { resources: Fleet["stations"]; connected: boolean }) {
   if (!resources.length) return null;
-  return <details className="measurement-details">
+  return <details className="measurement-details" open>
     <summary>İstasyon sahipliği{connected ? "" : " · son eşitleme"}</summary>
     {resources.map(station => <dl className="detail-grid" key={station.station_id}>
       <div><dt>İstasyon</dt><dd>{station.station_id} · {labels[station.state]}</dd></div>
@@ -59,10 +59,10 @@ function StationOwnership({ resources, connected }: { resources: Fleet["stations
   </details>;
 }
 
-function MeasurementDetails({ robot, tf }: { robot: Robot | undefined; tf?: Telemetry }) {
+export function MeasurementDetails({ robot, tf }: { robot: Robot | undefined; tf?: Telemetry }) {
   const pose = tf?.pose;
   const plan = tf?.path;
-  return <details className="measurement-details">
+  return <details className="measurement-details" open>
     <summary>Konum ve ölçüm zamanı</summary>
     <dl className="detail-grid">
       <div><dt>TF konumu (x, y)</dt><dd>{poseLabel(pose ?? null)}</dd></div>
@@ -118,16 +118,16 @@ export function RobotDetails({ robot, robotId, tf, connected, stations = [] }: {
   );
 }
 
-type TileState = RobotVisualState | "stale";
+export type TileState = RobotVisualState | "stale";
 
-function robotTileState(robot: Robot | undefined, connected: boolean): { tone: TileState; label: string } {
+export function robotTileState(robot: Robot | undefined, connected: boolean): { tone: TileState; label: string } {
   if (!robot) return { tone: "unknown", label: "Veri bekleniyor" };
   const reliability = robotReliability(robot, connected);
   if (reliability !== "LIVE") return { tone: "stale", label: reliabilityLabel[reliability] };
   return robot.state ? { tone: robotVisualState(robot.state), label: labels[robot.state] } : { tone: "unknown", label: "Durum bilinmiyor" };
 }
 
-function BatteryRing({ soc, size = 44, children }: { soc: number | null; size?: number; children?: ReactNode }) {
+export function BatteryRing({ soc, size = 44, children }: { soc: number | null; size?: number; children?: ReactNode }) {
   const radius = (size - 6) / 2;
   const circumference = 2 * Math.PI * radius;
   return <span className="battery-ring" style={{ width: size, height: size }}>
@@ -141,11 +141,10 @@ function BatteryRing({ soc, size = 44, children }: { soc: number | null; size?: 
   </span>;
 }
 
-export function RobotTiles({ fleet, robotIds, connected, selected, open, onSelect, onClose, tfRobots }: {
-  fleet: Fleet | null; robotIds: string[]; connected: boolean; selected?: string; open: boolean;
-  onSelect: (id: string) => void; onClose: () => void; tfRobots?: ReadonlyMap<string, Telemetry>;
+/** Overview robot tiles; a click opens the robot in the Robots tab (C5 robots tab decision A, 3 Dec 2026). */
+export function RobotTiles({ fleet, robotIds, connected, selected, onSelect }: {
+  fleet: Fleet | null; robotIds: string[]; connected: boolean; selected?: string; onSelect: (id: string) => void;
 }) {
-  const robot = fleet?.robots.find(item => item.robot_id === selected);
   return <section className="card side-panel robot-tiles" aria-labelledby="robots-heading">
     <div className="side-heading"><h2 id="robots-heading"><Bot size={15} aria-hidden="true" /> Robotlar</h2>
       <span title="Robot sayısı">{robotIds.length}</span></div>
@@ -155,8 +154,8 @@ export function RobotTiles({ fleet, robotIds, connected, selected, open, onSelec
         const soc = item ? currentBattery(item, connected) : null;
         const state = robotTileState(item, connected);
         return <button key={id} type="button" className="robot-tile" data-state={state.tone}
-          aria-pressed={open && selected === id} aria-label={`Robot seç: ${id}`} onClick={() => onSelect(id)}
-          title={`${id} · ${state.label}`}>
+          data-selected={selected === id || undefined} aria-label={`Robot seç: ${id}`} onClick={() => onSelect(id)}
+          title={`${id} · ${state.label} · ayrıntı Robotlar sekmesinde`}>
           <BatteryRing soc={soc}><Bot size={18} /></BatteryRing>
           <span className="robot-tile-text">
             <span><strong>{id.replace(/^robot_/, "")}</strong>
@@ -166,41 +165,6 @@ export function RobotTiles({ fleet, robotIds, connected, selected, open, onSelec
         </button>;
       })}
     </div> : <EmptyState title="Robot kaydı yok" detail="Yetkili filo snapshot’ı bekleniyor." />}
-    {open && selected && <RobotCard robot={robot} robotId={selected} tf={tfRobots?.get(selected)}
-      stations={fleet?.stations ?? []} connected={connected} onClose={onClose} />}
-  </section>;
-}
-
-function RobotCard({ robot, robotId, tf, connected, stations, onClose }: {
-  robot: Robot | undefined; robotId: string; tf?: Telemetry; connected: boolean; stations: Fleet["stations"]; onClose: () => void;
-}) {
-  const state = robotTileState(robot, connected);
-  const soc = robot ? currentBattery(robot, connected) : null;
-  const energy = robot && connected && robot.battery_reliability === "LIVE" ? robot.battery_energy_wh : null;
-  const age = robot && telemetryAge(robot.status_age_sec, robotReliability(robot, connected));
-  return <section className="robot-details robot-card-detail" aria-label={`${robotId} ayrıntıları`}>
-    <div className="robot-card-head"><h3>{robotId}</h3><span className="state-chip" data-state={state.tone}>{state.label}</span>
-      <button type="button" className="icon-button" aria-label="Ayrıntıları kapat" title="Kapat" onClick={onClose}><X size={15} /></button></div>
-    <div className="details-scroll">
-    {robot && <TelemetryWarning robot={robot} connected={connected} />}
-    <dl className="robot-facts">
-      <div title="Batarya"><dt><BatteryCharging size={14} /><span className="sr-only">Batarya</span></dt>
-        <dd>{soc === null ? "Kullanılamıyor" : <span role="meter" aria-label="Batarya SoC" aria-valuenow={soc}
-          aria-valuemin={0} aria-valuemax={100}>%{displayNumber(soc)}</span>}{energy !== null && <small>{displayNumber(energy, 2)} Wh</small>}</dd></div>
-      <div title={connected ? "Aktif görev" : "Görev · son eşitleme"}><dt><ClipboardList size={14} /><span className="sr-only">Aktif görev</span></dt>
-        <dd>{robot?.active_task_id ?? "—"}</dd></div>
-      <div title="Şarj"><dt><PlugZap size={14} /><span className="sr-only">Şarj</span></dt>
-        <dd>{robot ? connected ? labels[robot.charging] : "Kullanılamıyor" : "—"}
-          {connected && robot?.charging_station_id && <small>{robot.charging_station_id}</small>}</dd></div>
-      <div title="Ürün telemetrisi"><dt><Activity size={14} /><span className="sr-only">Ürün telemetrisi</span></dt><dd>{age ?? "—"}</dd></div>
-      <div title="TF poz durumu"><dt><MapPin size={14} /><span className="sr-only">TF poz durumu</span></dt>
-        <dd data-testid="tf-status">{tf?.status ?? "NO_DATA"}</dd></div>
-      <div title="Gözlemlenen Nav2 planı"><dt><Route size={14} /><span className="sr-only">Gözlemlenen Nav2 planı</span></dt>
-        <dd data-testid="plan-status">{planStatus(tf?.path)}</dd></div>
-    </dl>
-    <StationOwnership resources={ownedStations(robot, stations)} connected={connected} />
-    <MeasurementDetails robot={robot} tf={tf} />
-    </div>
   </section>;
 }
 

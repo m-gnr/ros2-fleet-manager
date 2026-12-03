@@ -274,9 +274,29 @@ def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene
         return JSONResponse(response, status_code=200 if response["outcome"] == "DUPLICATE" else 202
                             if response["outcome"] == "CANCEL_REQUESTED" else 200)
 
+    async def task_trace(task_id: str):
+        """Read-only route trace of a finished task; served by the FM owner loop over the task socket."""
+        from .task_ingress import MAX_TRACE_RESPONSE_BYTES, TraceRequest, send_task
+
+        if not Path(task_socket).is_socket():
+            raise HTTPException(503, "Route trace unavailable")
+        try:
+            request = TraceRequest(action="trace", task_id=task_id)
+        except ValidationError as error:
+            raise HTTPException(422, "Invalid task id") from error
+        try:
+            response = await asyncio.wait_for(
+                send_task(task_socket, request, limit=MAX_TRACE_RESPONSE_BYTES), timeout=6)
+        except (OSError, ValueError, asyncio.TimeoutError) as error:
+            raise HTTPException(503, "Route trace unavailable") from error
+        if "error" in response:
+            raise HTTPException(404, "Finished task not found")
+        return response
+
     if task_socket is not None:
         app.add_api_route("/api/tasks", submit_task, methods=["POST"])
         app.add_api_route("/api/tasks/{task_id}/cancel", cancel_task, methods=["POST"])
+        app.add_api_route("/api/tasks/{task_id}/trace", task_trace, methods=["GET"])
 
     @app.get("/api/warehouse-costmap")
     async def warehouse_costmap():

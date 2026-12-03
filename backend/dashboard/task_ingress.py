@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.fleet_manager.domain import Pose2D, TaskPriority
 from backend.fleet_manager.event_loop import Event
+from backend.fleet_manager.persistence.trace import read_trace
 from fleet_config.occupancy import profile_digest
 
 MAX_REQUEST_BYTES = 4096
@@ -33,6 +34,17 @@ class CancelRequest(BaseModel):
     request_id: str = Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
     source_session_id: str = Field(min_length=1, max_length=128)
     task_id: str = Field(min_length=1, max_length=128)
+
+
+class TraceRequest(BaseModel):
+    """Read-only route trace of a finished task for the C5 task detail."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    action: Literal["trace"]
+    task_id: str = Field(min_length=1, max_length=128)
+
+
+# A full trace (TRACE_MAX_POINTS points) as one JSON line, with headroom.
+MAX_TRACE_RESPONSE_BYTES = 256 * 1024
 
 
 CANCEL_REFUSALS = {
@@ -60,8 +72,8 @@ def endpoints(config, request):
     return poses
 
 
-async def send_task(path, request):
-    reader, writer = await asyncio.open_unix_connection(str(path), limit=MAX_REQUEST_BYTES)
+async def send_task(path, request, *, limit=MAX_REQUEST_BYTES):
+    reader, writer = await asyncio.open_unix_connection(str(path), limit=limit)
     try:
         writer.write(request.model_dump_json().encode() + b"\n")
         await writer.drain()
@@ -107,9 +119,15 @@ async def task_server(consumer, path, config, session):
         clients.add(task)
         try:
             raw = await asyncio.wait_for(reader.readline(), timeout=3)
-            if json.loads(raw).get("action") == "cancel":
+            action = json.loads(raw).get("action")
+            if action == "cancel":
                 response = await cancel(CancelRequest.model_validate_json(raw))
                 raise _Reply(response)
+            if action == "trace":
+                request = TraceRequest.model_validate_json(raw)
+                # Read on the owner event loop; trace rows are written only by the consumer.
+                trace = read_trace(consumer.store.connection, request.task_id)
+                raise _Reply(trace if trace is not None else dict(task_id=request.task_id, error="NOT_FINISHED"))
             request = TaskRequest.model_validate_json(raw)
             if request.source_session_id != session or request.profile_digest != profile_digest(config):
                 raise ValueError("Filo oturumu değişti. Nokta listesini yenileyin")

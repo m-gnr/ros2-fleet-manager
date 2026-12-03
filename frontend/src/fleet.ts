@@ -32,6 +32,17 @@ const task = z.object({
   created_at_source_seconds: z.number().nullable(), review_hold: z.boolean(),
   // Operator cancel eligibility is decided by the Fleet Manager (C5 decision 2026-12-03).
   cancellable: z.boolean().default(false), cancel_pending: z.boolean().default(false),
+  // Display-only lifecycle record in Gazebo /clock ns (C5 tasks tab); older backends omit it.
+  preemption_count: z.number().int().nonnegative().default(0),
+  created_sim_ns: simStamp.default(null), first_assigned_sim_ns: simStamp.default(null),
+  assigned_sim_ns: simStamp.default(null), started_sim_ns: simStamp.default(null), finished_sim_ns: simStamp.default(null),
+  start_energy_wh: z.number().nonnegative().nullable().default(null),
+  start_soc_percent: z.number().min(0).max(100).nullable().default(null),
+  end_energy_wh: z.number().nonnegative().nullable().default(null),
+  end_soc_percent: z.number().min(0).max(100).nullable().default(null),
+  planned_distance_m: z.number().nonnegative().nullable().default(null),
+  planned_transport_wh: z.number().nonnegative().nullable().default(null),
+  failure_reason: z.string().max(500).nullable().default(null),
 });
 
 const station = z.object({
@@ -58,6 +69,7 @@ export const fleetSchema = z.object({
 
 export type Fleet = z.infer<typeof fleetSchema>;
 export type Robot = z.infer<typeof robot>;
+export type Task = z.infer<typeof task>;
 export type Station = z.infer<typeof station>;
 export type Pose = z.infer<typeof pose>;
 export type Reliability = z.infer<typeof reliability>;

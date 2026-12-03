@@ -1,0 +1,176 @@
+import {
+  ArrowLeft, BatteryCharging, Bot, CircleCheck, CircleSlash, CircleX, ClipboardList, History, ListChecks, Package, PackageOpen, PlugZap,
+} from "lucide-react";
+import type { Fleet, Robot, Task } from "./fleet";
+import type { Telemetry } from "./scene/telemetry";
+import { robotIdentityColor } from "./scene/robotIdentity";
+import {
+  BatteryRing, EmptyState, MeasurementDetails, ownedStations, planStatus, ReliabilityBadge, robotTileState, StationOwnership, TelemetryWarning,
+} from "./Operations";
+import {
+  currentBattery, displayNumber, durationLabel, labels, poseLabel, robotReliability, taskDurations, telemetryAge,
+} from "./presentation";
+
+const finished = new Set(["COMPLETED", "FAILED", "CANCELED"]);
+const resultIcon = { COMPLETED: CircleCheck, CANCELED: CircleSlash, FAILED: CircleX } as const;
+const RECENT_LIMIT = 5;
+
+/** Per-robot results derived from the finished tasks the snapshot carries; no backend aggregate exists. */
+export function robotScorecard(tasks: readonly Task[], robotId: string) {
+  const mine = tasks.filter(task => task.assigned_robot_id === robotId && finished.has(task.status));
+  const count = (status: string) => mine.filter(task => task.status === status).length;
+  let execution = 0, timed = 0, energy = 0, metered = 0;
+  for (const task of mine) {
+    const run = taskDurations(task).execution;
+    if (run !== null) { execution += run; timed++; }
+    if (task.start_energy_wh !== null && task.end_energy_wh !== null && task.start_energy_wh >= task.end_energy_wh) {
+      energy += task.start_energy_wh - task.end_energy_wh; metered++;
+    }
+  }
+  const completedRuns = mine.filter(task => task.status === "COMPLETED")
+    .map(task => taskDurations(task).execution).filter((run): run is number => run !== null);
+  // Newest first when the FM sim clock stamped the finish; unstamped records keep snapshot order at the end.
+  const recent = [...mine].sort((a, b) => a.finished_sim_ns === null ? 1 : b.finished_sim_ns === null ? -1
+    : BigInt(b.finished_sim_ns) > BigInt(a.finished_sim_ns) ? 1 : BigInt(b.finished_sim_ns) < BigInt(a.finished_sim_ns) ? -1 : 0)
+    .slice(0, RECENT_LIMIT);
+  return {
+    total: mine.length, completed: count("COMPLETED"), canceled: count("CANCELED"), failed: count("FAILED"),
+    execution: timed ? execution : null, timed, energy: metered ? energy : null, metered,
+    average: completedRuns.length ? completedRuns.reduce((sum, run) => sum + run, 0) / completedRuns.length : null,
+    recent,
+  };
+}
+
+function Counts({ card }: { card: ReturnType<typeof robotScorecard> }) {
+  return <span className="robot-counts">
+    <span className="ok" title="Başarılı"><CircleCheck size={11} aria-hidden="true" /><span className="sr-only">Başarılı </span>{card.completed}</span>
+    <span className="cx" title="İptal"><CircleSlash size={11} aria-hidden="true" /><span className="sr-only">İptal </span>{card.canceled}</span>
+    <span className="bad" title="Başarısız"><CircleX size={11} aria-hidden="true" /><span className="sr-only">Başarısız </span>{card.failed}</span>
+  </span>;
+}
+
+function Load({ robot }: { robot: Robot | undefined }) {
+  if (robot?.loaded === true) return <span className="task-load"><Package size={11} aria-hidden="true" />Yüklü</span>;
+  if (robot?.loaded === false) return <span className="task-load"><PackageOpen size={11} aria-hidden="true" />Yüksüz</span>;
+  return null;
+}
+
+function RobotRow({ id, robot, connected, tasks, onOpen }: {
+  id: string; robot: Robot | undefined; connected: boolean; tasks: readonly Task[]; onOpen: () => void;
+}) {
+  const soc = robot ? currentBattery(robot, connected) : null;
+  const state = robotTileState(robot, connected);
+  const card = robotScorecard(tasks, id);
+  return <li>
+    <button type="button" className="robot-row" data-state={state.tone} aria-label={`Robot seç: ${id}`} onClick={onOpen}
+      title={`${id} · ${state.label}`}>
+      <BatteryRing soc={soc} size={38}><Bot size={16} style={{ color: robotIdentityColor(id) }} /></BatteryRing>
+      <span className="robot-row-main">
+        <span className="robot-row-top"><strong>{id}</strong><span className="state-chip">{state.label}</span>
+          <span className="robot-tile-soc">{soc === null ? "—" : `%${displayNumber(soc, 0)}`}</span></span>
+        <span className="robot-row-sub">
+          {robot?.charging === "CHARGING" && connected
+            && <span className="task-load"><PlugZap size={11} aria-hidden="true" />{robot.charging_station_id ?? "Şarj"}</span>}
+          <Load robot={robot} />
+          {robot?.active_task_id && <span title="Aktif görev"><ClipboardList size={11} aria-hidden="true" />{robot.active_task_id.replace(/^web-/, "")}</span>}
+          <Counts card={card} />
+        </span>
+      </span>
+    </button>
+  </li>;
+}
+
+function RobotDetail({ id, robot, tf, connected, fleet, onBack }: {
+  id: string; robot: Robot | undefined; tf?: Telemetry; connected: boolean; fleet: Fleet | null; onBack: () => void;
+}) {
+  const state = robotTileState(robot, connected);
+  const soc = robot ? currentBattery(robot, connected) : null;
+  const energy = robot && connected && robot.battery_reliability === "LIVE" ? robot.battery_energy_wh : null;
+  const reliability = robot ? robotReliability(robot, connected) : null;
+  const age = robot && reliability && telemetryAge(robot.status_age_sec, reliability);
+  const card = robotScorecard(fleet?.tasks ?? [], id);
+  return <article className="robot-details robot-detail" aria-labelledby="robot-detail-heading" data-state={state.tone}>
+    <header className="task-detail-head">
+      <button type="button" className="icon-button" onClick={onBack} aria-label="Robot listesine dön" title="Robot listesine dön" autoFocus>
+        <ArrowLeft size={15} /></button>
+      <h3 id="robot-detail-heading">{id}</h3>
+      <span className="state-chip">{state.label}</span>
+      {/* A non-live robot already shows its reliability in the state chip; repeat only the age. */}
+      {reliability === "LIVE" && <span className="robot-detail-live" title={`Ürün telemetrisi · ${age}`}><ReliabilityBadge value={reliability} /></span>}
+    </header>
+    {robot && <div className="robot-detail-warning"><TelemetryWarning robot={robot} connected={connected} /></div>}
+
+    <section className="detail-section" aria-label="Batarya">
+      <h4><BatteryCharging size={12} aria-hidden="true" />Batarya
+        <span>{robot ? connected ? labels[robot.charging] : "Kullanılamıyor" : "—"}
+          {connected && robot?.charging_station_id && ` · ${robot.charging_station_id}`}</span></h4>
+      <p className="detail-big">{soc === null ? <strong>Kullanılamıyor</strong> : <strong role="meter" aria-label="Batarya SoC" aria-valuenow={soc}
+        aria-valuemin={0} aria-valuemax={100}>%{displayNumber(soc)}</strong>}{energy !== null && `${displayNumber(energy, 2)} Wh kaldı`}</p>
+      {soc !== null && <div className="detail-soc" aria-hidden="true"><i className="left" style={{ width: `${soc}%` }} /></div>}
+    </section>
+
+    <section className="detail-section" aria-label="Şimdi">
+      <h4><ClipboardList size={12} aria-hidden="true" />Şimdi</h4>
+      <dl className="robot-now">
+        <dt>{connected ? "Aktif görev" : "Görev · son eşitleme"}</dt><dd>{robot?.active_task_id ?? "—"} <Load robot={robot} /></dd>
+        <dt title="Snapshot alınırken kaynağın bildirdiği alım yaşı">Ürün telemetrisi</dt><dd>{age ?? "—"}</dd>
+        <dt>Ürün pozu</dt><dd>{poseLabel(robot?.pose ?? null)}</dd>
+        <dt>TF poz durumu</dt><dd data-testid="tf-status">{tf?.status ?? "NO_DATA"}</dd>
+        <dt>Gözlemlenen Nav2 planı</dt><dd data-testid="plan-status">{planStatus(tf?.path)}</dd>
+      </dl>
+    </section>
+
+    <section className="detail-section" aria-label="Görev karnesi">
+      <h4><ListChecks size={12} aria-hidden="true" />Görev karnesi<span>{card.total} görev</span></h4>
+      <dl className="robot-score">
+        <div className="ok"><dt>Başarılı</dt><dd>{card.completed}</dd></div>
+        <div className="cx"><dt>İptal</dt><dd>{card.canceled}</dd></div>
+        <div className="bad"><dt>Başarısız</dt><dd>{card.failed}</dd></div>
+      </dl>
+      <dl className="robot-now">
+        <dt title="Bitmiş görevlerin yürütme süreleri toplamı (ROS zamanı)">Yürütme</dt>
+        <dd>{durationLabel(card.execution)}{card.timed < card.total && card.execution !== null && <small> · {card.timed}/{card.total} kayıtlı</small>}</dd>
+        <dt title="Atama ile sonuç arasındaki Battery Simulator farklarının toplamı">Harcanan enerji</dt>
+        <dd>{card.energy === null ? "—" : `${displayNumber(card.energy, 1)} Wh`}{card.metered < card.total && card.energy !== null && <small> · {card.metered}/{card.total} ölçümlü</small>}</dd>
+        <dt>Ort. başarılı görev</dt><dd>{durationLabel(card.average)}</dd>
+      </dl>
+    </section>
+
+    <section className="detail-section" aria-label="Son görevler">
+      <h4><History size={12} aria-hidden="true" />Son görevler</h4>
+      {card.recent.length ? <ul className="robot-recent">{card.recent.map(task => {
+        const Icon = resultIcon[task.status as keyof typeof resultIcon] ?? CircleX;
+        return <li key={task.task_id} data-status={task.status.toLowerCase()} title={task.task_id}>
+          <Icon size={12} aria-hidden="true" /><span>{task.task_id.replace(/^web-/, "")}</span>
+          <span>{task.status === "COMPLETED" ? durationLabel(taskDurations(task).execution) : labels[task.status] ?? task.status}</span></li>;
+      })}</ul> : <p className="detail-note">Bu robotun bitmiş görevi yok.</p>}
+    </section>
+
+    <div className="robot-detail-more">
+      <StationOwnership resources={ownedStations(robot, fleet?.stations ?? [])} connected={connected} />
+      <MeasurementDetails robot={robot} tf={tf} />
+    </div>
+  </article>;
+}
+
+/** Robots tab (C5, approved 3 Dec 2026): list with per-robot results, click opens the full detail. */
+export function RobotsPanel({ fleet, robotIds, connected, selected, open, onOpen, onBack, tfRobots }: {
+  fleet: Fleet | null; robotIds: string[]; connected: boolean; selected?: string; open: boolean;
+  onOpen: (id: string) => void; onBack: () => void; tfRobots?: ReadonlyMap<string, Telemetry>;
+}) {
+  const robots = new Map((fleet?.robots ?? []).map(robot => [robot.robot_id, robot]));
+  const tasks = fleet?.tasks ?? [];
+  const truncated = fleet ? Math.max(fleet.task_counts.total - tasks.length, 0) : 0;
+  return <section className="card side-panel tasks-panel robots-panel" aria-labelledby="robots-panel-heading">
+    <div className="side-heading"><h2 id="robots-panel-heading"><Bot size={15} aria-hidden="true" /> Robotlar</h2>
+      <span title="Robot sayısı">{robotIds.length}</span></div>
+    <div className="tasks-scroll">
+      {open && selected ? <RobotDetail id={selected} robot={robots.get(selected)} tf={tfRobots?.get(selected)} connected={connected}
+        fleet={fleet} onBack={onBack} />
+        : robotIds.length ? <ul className="robot-rows">{robotIds.map(id => <RobotRow key={id} id={id} robot={robots.get(id)}
+          connected={connected} tasks={tasks} onOpen={() => onOpen(id)} />)}</ul>
+          : <EmptyState title="Robot kaydı yok" detail="Yetkili filo snapshot’ı bekleniyor." />}
+      {truncated > 0 && <p className="tasks-note">Görev sayıları snapshot'taki {tasks.length} görevden; {truncated} eski kayıt dahil değil.</p>}
+    </div>
+  </section>;
+}

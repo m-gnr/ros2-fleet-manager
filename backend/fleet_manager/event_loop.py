@@ -36,6 +36,7 @@ class FleetEventLoop:
         self._closed = False
         self._route_planning = None
         self._dashboard_telemetry = None
+        self._task_traces = None
         self._traffic_protocol_session = None
         self._traffic_test_radius = None
         self._native_zero_profile = None
@@ -59,9 +60,12 @@ class FleetEventLoop:
         if self._dashboard_telemetry is not None or self._closed:
             raise RuntimeError("Dashboard sampling is already enabled or consumer is closed")
         self._dashboard_telemetry = CommittedTelemetry()
+        from .persistence.trace import TaskTraceRecorder
+        self._task_traces = TaskTraceRecorder(self.store)
 
     def disable_dashboard_sampling(self):
         self._dashboard_telemetry = None
+        self._task_traces = None
 
     def dashboard_sample(self):
         """Owner loop only. Published core generations are read-only to the sampler."""
@@ -254,6 +258,13 @@ class FleetEventLoop:
                     # Display failures must not propagate into the committed product event.
                     self._dashboard_telemetry = None
                     logger.exception("Dashboard sampling disabled after telemetry observation failure")
+            if self._task_traces is not None and event.kind == "ROBOT_STATUS" and outcome == "APPLIED":
+                try:
+                    # Separate small write after COMMIT: a trace failure never rolls back the product event.
+                    self._task_traces.observe(candidate, event.payload)
+                except Exception:
+                    self._task_traces = None
+                    logger.exception("Task route tracing disabled after write failure")
             if candidate.station_dispatch is not None:
                 for robot_id, reason in candidate.station_dispatch.wait_reasons.items():
                     if previous_dispatch.wait_reasons.get(robot_id) != reason:

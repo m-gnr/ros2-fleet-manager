@@ -1,5 +1,10 @@
 # Doğrulama kayıtları
 
+- [C5 Sistem sekmesi](c5/system-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
+- [C5 İstasyonlar sekmesi](c5/stations-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
+- [C5 Robotlar sekmesi](c5/robots-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
+- [C5 Görevler sekmesi](c5/tasks-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
+
 - [C5 253 costmap bandından kontrollü çıkış](c5/followpath-clearance-2026-11-26.md).
 
 - [C5 Beta–Gamma kaçış karşılaşması](c5/followpath-escape-peer-encounter-2026-11-26.md) · [Komutlar](c5/followpath-escape-peer-encounter-commands-2026-11-26.md).

@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
-  BatteryCharging, Bot, ClipboardList, Ellipsis, FlaskConical, LayoutDashboard,
-  LockKeyhole, LockKeyholeOpen, Network, RefreshCw, RotateCw, WifiOff,
+  Activity, BatteryCharging, Bot, ClipboardList, Ellipsis, FlaskConical, LayoutDashboard,
+  LockKeyhole, LockKeyholeOpen, Network, PlugZap, RefreshCw, RotateCw, WifiOff,
 } from "lucide-react";
 import { EmptyState, RobotDetails, RobotList, RobotTiles, StationOverview, TaskList } from "./Operations";
 import { ActiveTasks, FleetStats, RecentResults, StationStrip } from "./Overview";
 import { BatterySimulation } from "./BatterySimulation";
 import { ScenePanel } from "./ScenePanel";
 import { TaskComposer, useTaskCatalog } from "./TaskComposer";
+import { RobotsPanel } from "./RobotsPanel";
+import { StationsPanel } from "./StationsPanel";
+import { SystemPanel } from "./SystemPanel";
+import { TasksPanel } from "./TasksPanel";
 import { useFleet, type Connection } from "./useFleet";
 import type { TaskDraft } from "./scene/taskDraft";
 
@@ -18,6 +22,32 @@ const views = [
   { id: "stations", label: "İstasyonlar / Şarj", icon: BatteryCharging },
 ] as const;
 type View = (typeof views)[number];
+
+/** Icon tabs in the overview header; each swaps the right-hand panel while the 3D scene stays in place. */
+const sideTabs = [
+  { id: "summary", label: "Genel görünüm", icon: LayoutDashboard },
+  { id: "tasks", label: "Görevler", icon: ClipboardList },
+  { id: "robots", label: "Robotlar", icon: Bot },
+  { id: "stations", label: "İstasyonlar", icon: PlugZap },
+  { id: "system", label: "Sistem", icon: Activity },
+] as const;
+type SideTab = (typeof sideTabs)[number]["id"];
+
+function SideTabs({ current, onChange }: { current: SideTab; onChange: (tab: SideTab) => void }) {
+  const move = (event: ReactKeyboardEvent, index: number) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = sideTabs[(index + step + sideTabs.length) % sideTabs.length];
+    onChange(next.id);
+    document.getElementById(`side-tab-${next.id}`)?.focus();
+  };
+  return <div className="side-tabs" role="tablist" aria-label="Panel sekmeleri">
+    {sideTabs.map(({ id, label, icon: Icon }, index) => <button type="button" role="tab" key={id} id={`side-tab-${id}`}
+      aria-selected={current === id} aria-controls="fleet-side" tabIndex={current === id ? 0 : -1} title={label}
+      aria-label={label} onClick={() => onChange(id)} onKeyDown={event => move(event, index)}><Icon size={16} aria-hidden="true" /></button>)}
+  </div>;
+}
 
 const connectionLabels: Record<Connection, string> = {
   CONNECTING: "Bağlanıyor", CONNECTED: "Bağlı", RECONNECTING: "Yeniden bağlanıyor", DISCONNECTED: "Bağlantı kesildi",
@@ -54,7 +84,9 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string>();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [draft, setDraft] = useState<TaskDraft>({});
-  const { fleet, connection, error, scene, sceneFeed, reconnect } = useFleet();
+  const [sideTab, setSideTab] = useState<SideTab>("summary");
+  const [stationId, setStationId] = useState<string>();
+  const { fleet, connection, error, scene, sceneFeed, link, reconnect } = useFleet();
   const connected = connection === "CONNECTED";
   const catalog = useTaskCatalog(fleet, connected);
   const productIds = fleet?.robots.map((robot) => robot.robot_id).join("\0") ?? "";
@@ -68,11 +100,10 @@ export default function App() {
   const access = view.id === "stations" ? { label: "SİMÜLASYON TESTİ", icon: FlaskConical }
     : catalog?.enabled ? { label: "GÖREV GİRİŞİ", icon: LockKeyholeOpen } : { label: "SALT OKUNUR", icon: LockKeyhole };
   const AccessIcon = access.icon;
-  const showRobot = (id: string) => { setSelectedId(id); setDetailsOpen(true); };
-  const toggleRobot = (id: string) => {
-    setDetailsOpen(open => !(open && id === activeId));
-    setSelectedId(id);
-  };
+  // A robot clicked in the scene, an overview tile or the robots list opens its detail in the Robots tab (decision A, 3 Dec 2026).
+  const showRobot = (id: string) => { setSelectedId(id); setDetailsOpen(true); setSideTab("robots"); };
+  // The overview station strip opens the station in the Stations tab the same way (3 Dec 2026).
+  const showStation = (id: string) => { setStationId(id); setSideTab("stations"); };
 
   useEffect(() => {
     const onHash = () => setView(activeView());
@@ -83,6 +114,8 @@ export default function App() {
   const brand = <a className="brand" href="#overview" title="Fleet Manager · Filo operasyonları">
     <span className="brand-mark"><Network size={17} /></span>
     {view.id === "overview" ? <h1 className="sr-only">Fleet Manager</h1> : <span className="sr-only">Fleet Manager</span>}</a>;
+  const composer = (onAccepted?: () => void) => <TaskComposer key={catalog?.session} catalog={catalog} fleet={fleet}
+    connected={connected} compact draft={draft} onDraft={setDraft} onAccepted={onAccepted} />;
   const status = <div className="top-status">
     <span className="readonly" title={access.label}><AccessIcon size={14} aria-hidden="true" /><span className="sr-only">{access.label}</span></span>
     <div className="sync" title="Son eşitleme"><RefreshCw size={13} aria-hidden="true" /><span className="sr-only">Son eşitleme</span>
@@ -107,15 +140,22 @@ export default function App() {
 
       {view.id === "overview" && <div className="overview-split">
         <ScenePanel fleet={fleet} connected={connected} feed={sceneFeed} view={scene} robotIds={robotIds} selected={activeId} onSelect={showRobot} draft={draft}
-          brand={brand} status={status} />
-        <aside className="overview-side" aria-label="Filo paneli">
-          <FleetStats fleet={fleet} connected={connected} />
-          <RobotTiles fleet={fleet} robotIds={robotIds} connected={connected} selected={activeId} open={detailsOpen}
-            onSelect={toggleRobot} onClose={() => setDetailsOpen(false)} tfRobots={scene.robots} />
-          <StationStrip fleet={fleet} connected={connected} />
-          <ActiveTasks fleet={fleet} connected={connected} layout={catalog?.layout} commands={!!catalog?.enabled}
-            composer={<TaskComposer key={catalog?.session} catalog={catalog} fleet={fleet} connected={connected} compact draft={draft} onDraft={setDraft} />} />
-          <RecentResults fleet={fleet} connected={connected} layout={catalog?.layout} />
+          brand={<>{brand}<SideTabs current={sideTab} onChange={setSideTab} /></>} status={status} />
+        <aside className="overview-side" id="fleet-side" role="tabpanel" aria-labelledby={`side-tab-${sideTab}`}>
+          {sideTab === "summary" ? <>
+            <FleetStats fleet={fleet} connected={connected} />
+            <RobotTiles fleet={fleet} robotIds={robotIds} connected={connected} selected={activeId} onSelect={showRobot} />
+            <StationStrip fleet={fleet} connected={connected} onSelect={showStation} />
+            <ActiveTasks fleet={fleet} connected={connected} layout={catalog?.layout} commands={!!catalog?.enabled}
+              composer={composer()} />
+            <RecentResults fleet={fleet} connected={connected} layout={catalog?.layout} />
+          </> : sideTab === "tasks" ? <TasksPanel fleet={fleet} connected={connected} layout={catalog?.layout} commands={!!catalog?.enabled}
+            composer={composer} drafting={!!(draft.pickup || draft.dropoff)} onDiscardDraft={() => setDraft({})} />
+            : sideTab === "robots" ? <RobotsPanel fleet={fleet} robotIds={robotIds} connected={connected} selected={activeId} open={detailsOpen}
+              onOpen={showRobot} onBack={() => setDetailsOpen(false)} tfRobots={scene.robots} />
+            : sideTab === "stations" ? <StationsPanel fleet={fleet} connected={connected} layout={catalog?.layout} selected={stationId}
+              onOpen={setStationId} onBack={() => setStationId(undefined)} onRobot={showRobot} />
+            : <SystemPanel fleet={fleet} connection={connection} link={link} scene={scene} />}
         </aside>
       </div>}
       {view.id === "robots" && <div className="operations-grid robot-view">

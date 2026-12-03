@@ -42,3 +42,33 @@ export function robotReliability(robot: Robot, connected: boolean): Reliability 
 export function currentBattery(robot: Robot, connected: boolean) {
   return connected && robot.battery_reliability === "LIVE" ? robot.battery_soc_percent : null;
 }
+
+/** Sim-time span between two /clock ns stamps; null when either end is missing or out of order. */
+export function simSpanSeconds(from: string | null, to: string | null) {
+  if (from === null || to === null) return null;
+  const span = BigInt(to) - BigInt(from);
+  return span < 0n ? null : Number(span / 1000000n) / 1000;
+}
+
+export function durationLabel(seconds: number | null) {
+  if (seconds === null) return "—";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
+  if (h) return `${h} sa ${String(m).padStart(2, "0")} dk`;
+  if (m) return `${m} dk ${String(s).padStart(2, "0")} sn`;
+  return `${s} sn`;
+}
+
+/** Waiting (created → first assignment), execution (latest assignment → result) and total spans. */
+export function taskDurations(task: { created_sim_ns: string | null; first_assigned_sim_ns: string | null;
+  assigned_sim_ns: string | null; finished_sim_ns: string | null }) {
+  return {
+    waiting: simSpanSeconds(task.created_sim_ns, task.first_assigned_sim_ns),
+    execution: simSpanSeconds(task.assigned_sim_ns, task.finished_sim_ns),
+    total: simSpanSeconds(task.created_sim_ns, task.finished_sim_ns),
+  };
+}
+
+/** The FM requeues a preempted task as QUEUED in the same transaction; its counter tells it apart. */
+export const isRequeued = (task: { status: string; preemption_count: number }) =>
+  task.status === "PREEMPTED" || (task.status === "QUEUED" && task.preemption_count > 0);

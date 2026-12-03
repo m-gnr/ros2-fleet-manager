@@ -76,9 +76,11 @@ export function PriorityBars({ level }: { level: number }) {
 const roleTitle = (roles: string[]) =>
   roles.length === 2 ? 'Alma ve bırakma' : roles[0] === 'pickup' ? 'Yalnız alma' : 'Yalnız bırakma';
 
-export function TaskComposer({ catalog, fleet, connected, compact = false, draft = {}, onDraft }: {
+export function TaskComposer({ catalog, fleet, connected, compact = false, draft = {}, onDraft, onAccepted }: {
   catalog?: Catalog; fleet: Fleet | null; connected: boolean; compact?: boolean;
   draft?: TaskDraft; onDraft?: Dispatch<SetStateAction<TaskDraft>>;
+  /** Called only after the Fleet Manager accepted the task; rejections keep the form and its message. */
+  onAccepted?: () => void;
 }) {
   const [localPickup, setLocalPickup] = useState('');
   const [localDropoff, setLocalDropoff] = useState('');
@@ -117,6 +119,7 @@ export function TaskComposer({ catalog, fleet, connected, compact = false, draft
       setMessage(`Fleet Manager kabul etti · ${body.task_id}${body.outcome === 'DUPLICATE' ? ' · önceki istek' : ''}`);
       setRequestId(crypto.randomUUID());
       if (compact) onDraft?.({});
+      onAccepted?.();
     } catch {
       setMessage('Görev kabulü doğrulanamadı. Tekrar gönderimde aynı istek kimliği kullanılacak.');
     } finally {

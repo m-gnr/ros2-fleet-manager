@@ -85,3 +85,14 @@ CREATE TABLE IF NOT EXISTS traffic_native_receivers (
     report_seq INTEGER NOT NULL,
     fenced INTEGER NOT NULL DEFAULT 0 CHECK (fenced IN (0,1))
 );
+-- Display-only route trace of a task attempt for the C5 task detail; never read by FM decisions.
+CREATE TABLE IF NOT EXISTS task_traces (
+    task_id TEXT NOT NULL,
+    assignment_epoch INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    loaded INTEGER NOT NULL,
+    sample_ns INTEGER NOT NULL,
+    PRIMARY KEY (task_id, assignment_epoch, seq)
+);

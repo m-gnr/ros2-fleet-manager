@@ -37,6 +37,7 @@ Zamanlayıcı aktif görev sahipliğini denetler. Terminal sonuçtan önce gelen
 | `reservations` | İstasyon kimliği, durum, rezerve/işgal eden robot ve JSON görüntüsü. Robot yabancı anahtarları, tek sahiplik ve FREE sahiplik kontrolü. |
 | `outbox_events` | Artan sıra, benzersiz komut kimliği, tür, görev/epoch/UUID, JSON yük, durum, deneme sayısı, sonraki deneme zamanı ve son hata. |
 | `processed_events` | Artan işleme sırası, benzersiz olay kimliği, sonuç, akış ve sıra numarası, görev/epoch/UUID. Reddedilen eski olaylar da kaydedilir. |
+| `task_traces` | 3 Aralık 2026, yalnız gösterim: görev/epoch/sıra anahtarıyla harita pozu (m), `is_loaded` ve poz örnek zamanı. Dashboard yayını açıkken, uygulanan RobotStatus'tan, aktif görevi olan robot için 25 cm aralıkla ve deneme başına en fazla 4000 nokta. Ürün olayının transaction'ı commit edildikten sonra ayrı küçük bir yazmayla eklenir; yazma hatası ürün olayını geri almaz, yalnız izlemeyi kapatır. FM kararları okumaz. Ayrıntı: [Görevler sekmesi](c5-3d-operations.md#üst-çubuk-sekmeleri-ve-görevler-sekmesi--3-aralık-2026). |
 
 JSON görüntüleri domain alanlarını korur; çalıştırılabilir nesne serileştirmesi kullanılmaz. Görev zamanları saniye, pozlar metre/radyan, batarya alanları Wh ve yüzde olarak C3.1 sözleşmesini izler. Görüntüler geçmiş incelemesi içindir; otomatik yeniden yükleme yapılmaz.
 

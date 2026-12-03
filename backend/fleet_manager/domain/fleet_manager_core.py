@@ -172,9 +172,27 @@ class FleetManagerCore:
             priority=priority,
             created_at=created_at,
             status=TaskStatus.QUEUED,
+            created_sim_ns=self._display_sim_ns(),
         )
         self.queue.enqueue(task)
         return task
+
+    def _display_sim_ns(self) -> Optional[int]:
+        """Sim time for the display-only task record; None without a bound, valid /clock."""
+        clock = self.scheduler.battery_clock_ns
+        now = clock() if clock is not None else 0
+        return now if now > 0 else None
+
+    @staticmethod
+    def _battery_reading(robot: Optional[RobotRecord]) -> Tuple[Optional[float], Optional[float]]:
+        """Measured Battery Simulator values only; the record's defaults are not measurements."""
+        if robot is None or not robot.requires_battery_telemetry or robot.battery_sample_ns <= 0:
+            return None, None
+        return robot.battery_energy_wh, robot.battery_soc_percent
+
+    def _record_finish(self, task: Task, robot: Optional[RobotRecord]) -> None:
+        task.finished_sim_ns = self._display_sim_ns()
+        task.end_energy_wh, task.end_soc_percent = self._battery_reading(robot)
 
     # -------------------------------------------------------------------------
     # Telemetry and Event Handlers
@@ -331,6 +349,7 @@ class FleetManagerCore:
         task = self._active_tasks.get(task_id)
         if task is not None and task.status == TaskStatus.ASSIGNED:
             task.status = TaskStatus.EXECUTING
+            task.started_sim_ns = self._display_sim_ns()
 
         return True
 
@@ -371,6 +390,7 @@ class FleetManagerCore:
         if result_status == TaskResultStatus.STATUS_SUCCEEDED:
             task.status = TaskStatus.COMPLETED
             self._completed_tasks[task_id] = task
+            self._record_finish(task, robot)
             # Clear robot active goal
             robot.active_goal_uuid = None
             robot.current_task_id = None
@@ -382,6 +402,7 @@ class FleetManagerCore:
             # Operator cancel: confirmed stop ends the task; no counter, no requeue, no reassignment.
             task.status = TaskStatus.CANCELED
             self._canceled_tasks[task_id] = task
+            self._record_finish(task, robot)
             robot.active_goal_uuid = None
             robot.current_task_id = None
             if self.station_dispatch is not None:
@@ -412,6 +433,8 @@ class FleetManagerCore:
             # Strict Policy (P14, C3-DEC §2): No automatic retry or reassignment
             task.status = TaskStatus.FAILED
             self._failed_tasks[task_id] = task
+            self._record_finish(task, robot)
+            task.failure_reason = error_reason or None
             robot.active_goal_uuid = None
             robot.current_task_id = None
 
@@ -469,6 +492,7 @@ class FleetManagerCore:
         if queued is not None:
             queued.status = TaskStatus.CANCELED
             self._canceled_tasks[task_id] = queued
+            self._record_finish(queued, None)
         else:
             self._active_tasks[task_id].operator_cancel_requested = True
         return None
@@ -528,6 +552,8 @@ class FleetManagerCore:
                 # Assign task to this idle robot!
                 self.queue.remove(task.task_id)
                 assignment = self._dispatch_assignment(robot, task, current_time)
+                task.planned_distance_m = eval_res.d_total
+                task.planned_transport_wh = robot.specs.consumption_wh_per_meter * eval_res.d_total
                 new_assignments.append((robot.robot_id, assignment))
                 continue
 
@@ -594,6 +620,13 @@ class FleetManagerCore:
         task.assignment_epoch = robot.current_epoch
         task.goal_uuid = new_uuid
         task.status = TaskStatus.ASSIGNED
+        # A requeued (preempted) task starts a fresh attempt; the first assignment is kept for waiting time.
+        task.assigned_sim_ns = self._display_sim_ns()
+        if task.first_assigned_sim_ns is None:
+            task.first_assigned_sim_ns = task.assigned_sim_ns
+        task.started_sim_ns = task.finished_sim_ns = None
+        task.planned_distance_m = task.planned_transport_wh = task.failure_reason = None
+        task.start_energy_wh, task.start_soc_percent = self._battery_reading(robot)
 
         self._active_tasks[task.task_id] = task
         self._active_tasks_by_robot[robot.robot_id] = task

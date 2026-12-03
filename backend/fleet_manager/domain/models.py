@@ -61,6 +61,24 @@ class Task:
     assigned_robot_id: Optional[str] = None
     assignment_epoch: Optional[int] = None
     goal_uuid: Optional[str] = None
+    # Display-only lifecycle record for the C5 tasks tab, in Gazebo /clock nanoseconds.
+    # None when no sim clock is bound or it was reset. Never read by dispatch, preemption or energy rules.
+    created_sim_ns: Optional[int] = None
+    first_assigned_sim_ns: Optional[int] = None
+    assigned_sim_ns: Optional[int] = None
+    started_sim_ns: Optional[int] = None
+    finished_sim_ns: Optional[int] = None
+    # Battery Simulator readings seen by the FM at the latest assignment and at the terminal result.
+    start_energy_wh: Optional[float] = None
+    start_soc_percent: Optional[float] = None
+    end_energy_wh: Optional[float] = None
+    end_soc_percent: Optional[float] = None
+    # Latest attempt's plan from the assigning scheduler pass: Nav2 d_pickup + d_delivery and k * that distance.
+    # Transport only: no escape leg, safety margin or standby (P * t) consumption.
+    planned_distance_m: Optional[float] = None
+    planned_transport_wh: Optional[float] = None
+    # Executor error_reason of a FAILED result, kept for the operator task detail.
+    failure_reason: Optional[str] = None
 
     def can_be_preempted(self) -> bool:
         """Check whether task can be preempted under safe preemption rules.

@@ -3,11 +3,12 @@ import { compareSnapshot, fleetSchema, type Fleet } from "./fleet";
 
 import { connectFleet, disconnectFleet, expireFleet, initialFleet, receiveFleet } from "./scene/fleet";
 import { createSceneFeed } from "./scene/sceneFeed";
+import { createLinkMonitor } from "./linkMonitor";
 
 export type Connection = "CONNECTING" | "CONNECTED" | "RECONNECTING" | "DISCONNECTED";
 
 const FRAME_LIMIT = 513 * 1024;
-const SILENCE_MS = 2200;
+export const SILENCE_MS = 2200;
 const RECONNECT_NOTICE_MS = 5000;
 const CONNECTION_ERROR_MS = 15000;
 
@@ -19,6 +20,8 @@ export function useFleet() {
   const latest = useRef<Fleet | null>(null);
   const [sceneFeed] = useState(createSceneFeed);
   const [scene, setScene] = useState(initialFleet);
+  const [link] = useState(createLinkMonitor);
+  const encoder = useRef(new TextEncoder());
 
   useEffect(() => {
     let stopped = false;
@@ -74,6 +77,7 @@ export function useFleet() {
 
     function connect() {
       if (stopped) return;
+      link.reconnecting();
       beginOutage();
       const url = new URL("/ws/fleet", window.location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -84,11 +88,13 @@ export function useFleet() {
       function armWatchdog() {
         clearTimeout(watchdog);
         watchdog = setTimeout(() => {
+          link.outage("silence", "Sunucudan 2,2 sn ses gelmedi");
           beginOutage();
           peer.close();
         }, SILENCE_MS);
       }
-      function productUnavailable() {
+      function productUnavailable(text = "Görüntü 2,2 sn gelmedi") {
+        link.outage("product", text);
         clearTimeout(productWatchdog);
         first = true;
         beginOutage();
@@ -104,14 +110,16 @@ export function useFleet() {
               armWatchdog();
               return;
             case "product_unavailable":
-              productUnavailable();
+              productUnavailable("Ürün verisi kesildi");
               armWatchdog();
               return;
             case "scene_connected":
               lastScenePacket = performance.now();
+              if (sceneFeed.read().connection !== "CONNECTED") link.log("scene_up", "Sahne bağlantısı kuruldu");
               updateScene(connectFleet(sceneFeed.read()));
               return;
             case "scene_disconnected":
+              link.log("scene_down", "Sahne bağlantısı koptu");
               updateScene(disconnectFleet(sceneFeed.read()));
               return;
             case "scene": {
@@ -120,6 +128,7 @@ export function useFleet() {
               const next = receiveFleet(current, JSON.stringify(message.packet), now);
               if (next !== current) {
                 lastScenePacket = now;
+                link.poses([...next.robots].filter(([id, robot]) => robot.pose && robot.pose !== current.robots.get(id)?.pose).map(([id]) => id), now);
                 updateScene(next);
               }
               return;
@@ -130,6 +139,7 @@ export function useFleet() {
           if (decision === "resync") throw new Error();
           if (decision === "ignore") return;
           if (decision === "apply") {
+            link.snapshot(next, encoder.current.encode(event.data).length);
             latest.current = next;
             setFleet(next);
           }
@@ -141,6 +151,7 @@ export function useFleet() {
           armWatchdog();
         } catch {
           protocolError = "Filo akışı doğrulanamadı. Yeniden eşitleniyor.";
+          link.log("protocol", "Filo akışı doğrulanamadı");
           setError(protocolError);
           peer.close();
         }
@@ -150,6 +161,7 @@ export function useFleet() {
       };
       peer.onclose = () => {
         if (stopped || peer !== socket) return;
+        link.outage("closed", "Bağlantı kapandı");
         clearTimeout(watchdog);
         clearTimeout(productWatchdog);
         updateScene(disconnectFleet(sceneFeed.read()));
@@ -170,7 +182,7 @@ export function useFleet() {
       updateScene(disconnectFleet(sceneFeed.read()));
       socket?.close();
     };
-  }, [retry, sceneFeed]);
+  }, [retry, sceneFeed, link]);
 
-  return { fleet, connection, error, scene, sceneFeed, reconnect: () => setRetry((value) => value + 1) };
+  return { fleet, connection, error, scene, sceneFeed, link, reconnect: () => setRetry((value) => value + 1) };
 }

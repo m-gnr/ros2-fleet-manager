@@ -9,7 +9,7 @@ export const valid: Robot = {
   robot_id: "robot_alpha", state: "CHARGING", telemetry: "LIVE", status_sim_ns: "1000000000",
   status_age_sec: 0.1, pose, pose_reliability: "LIVE", pose_sim_ns: "900000000", initial_status_verified: true,
   battery_soc_percent: 72.5, battery_energy_wh: 72.5, battery_sim_ns: "900000000", battery_reliability: "LIVE",
-  charging: "CHARGING", charging_station_id: "dock_test", active_task_id: null,
+  charging: "CHARGING", charging_station_id: "dock_test", active_task_id: null, loaded: false,
 };
 export const invalid: Robot = {
   ...valid, robot_id: "robot_beta", state: "EXECUTING_TASK", pose: { ...pose, x: -1, frame_id: "odom" },

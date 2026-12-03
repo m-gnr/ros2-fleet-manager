@@ -22,6 +22,8 @@ const robot = z.object({
   charging: chargeState,
   charging_station_id: z.string().nullable(),
   active_task_id: z.string().nullable(),
+  // Executor-reported load (RobotStatus.is_loaded); null unless product status is LIVE.
+  loaded: z.boolean().nullable().default(null),
 });
 
 const task = z.object({

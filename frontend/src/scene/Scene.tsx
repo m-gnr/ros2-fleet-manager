@@ -45,6 +45,8 @@ type SceneProps = {
   preview?: readonly [pickup: string, dropoff: string]
   /** Short catalog names printed on transfer pads, and the operator's current picks. */
   bayNames?: ReadonlyMap<string, string>
+  /** Robots whose Executor reports a load (LIVE product status only). */
+  loadedRobots?: ReadonlySet<string>
   selection?: TransferSelection
   points: OperationPoint[]
   activePointKey?: string
@@ -71,7 +73,7 @@ function overlaps(a: ScreenRect, b: ScreenRect) {
   return a.left < b.right + 4 && a.right + 4 > b.left && a.top < b.bottom + 3 && a.bottom + 3 > b.top
 }
 
-function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, parkLabels, bayLabels, points, activePointKey, tooltip, robotIds, selected, onSelect, trace, routes }: SceneProps) {
+function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, parkLabels, bayLabels, points, activePointKey, tooltip, robotIds, selected, onSelect, trace, routes, loadedRobots }: SceneProps) {
   const models = useRef(new Map<string, Group>()).current
   const orbit = useRef<OrbitControls | null>(null)
   const lastPose = useRef<Pose>(undefined)
@@ -481,6 +483,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
         } : undefined
         screen.copy(root.position).addScaledVector(camera.up, burgerSize.height / 2).project(camera)
         roots.push({ robot_id: id, pose: root.position.toArray(), yaw: root.rotation.y, visible: root.visible,
+          loaded: !!root.getObjectByName('robot-cargo'),
           status: sample?.status, blend, screen: [(screen.x + 1) / 2, (1 - screen.y) / 2] })
         if (!root.visible || !measured || blending || tracedPoses.has(measured)) continue
         tracedPoses.add(measured)
@@ -552,7 +555,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
       }
     }}>
     <group scale={robotVisualScale} name="robot-visual-scale">
-      <Burger color={robotIdentityColor(id)} softShadows={!lowQuality} />
+      <Burger color={robotIdentityColor(id)} softShadows={!lowQuality} loaded={!!loadedRobots?.has(id)} />
     </group>
   </group>)
 }

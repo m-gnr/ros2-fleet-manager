@@ -63,6 +63,10 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
     popupPoint?.kind === 'CHARGING' ? 'Şarj alanı' : popupPoint?.kind === 'PARKING' ? 'Park alanı' : 'Güvenli bekleme';
   const target = previewTarget(layout, draft);
   const preview = useMemo(() => draft.pickup && target ? [draft.pickup, target] as const : undefined, [draft.pickup, target]);
+  // Keyed by content so snapshot churn does not re-render the memoised 3D scene.
+  const loadedKey = connected ? (fleet?.robots ?? [])
+    .filter(robot => robot.telemetry === 'LIVE' && robot.loaded).map(robot => robot.robot_id).join(',') : '';
+  const loadedRobots = useMemo(() => new Set(loadedKey ? loadedKey.split(',') : []), [loadedKey]);
   const bayNames = useMemo(() => new Map(layout?.transfer_points.map(point => [point.id, point.label ?? point.id]) ?? []), [layout]);
   const bayName = (id: string) => bayNames.get(id) ?? id;
   const selection = useMemo(() => ({
@@ -100,7 +104,7 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
       {layout ? <>
         <SceneBoundary>
           <Suspense fallback={<p className="scene-message" role="status">3D depo yükleniyor…</p>}>
-            <Scene showExterior={showExterior} layout={layout} costmap={showCostmap ? costmap : undefined} feed={feed} command={command} lowQuality={lowQuality} labels={labels} markers={markers} parkLabels={parkLabels} bayLabels={bayLabels} preview={preview} bayNames={bayNames} selection={selection}
+            <Scene showExterior={showExterior} layout={layout} costmap={showCostmap ? costmap : undefined} feed={feed} command={command} lowQuality={lowQuality} labels={labels} markers={markers} parkLabels={parkLabels} bayLabels={bayLabels} preview={preview} bayNames={bayNames} selection={selection} loadedRobots={loadedRobots}
               robotIds={robotIds} robotStates={robotStates} points={points} activePointKey={popupPoint?.key} tooltip={tooltip} selected={selected} onSelect={onSelect} routes={routes} trace={trace}
               onPointHover={key => setPointPopup(current => current?.pinned ? current : { key, pinned: false })}
               onPointLeave={key => setPointPopup(current => current?.key === key && !current.pinned ? null : current)}

@@ -1087,3 +1087,22 @@ test("cancels an unloaded task after confirmation, shows the stop wait and keeps
     tasks: [{ ...low, status: "CANCELED", cancellable: false, cancel_pending: false }, fixture.tasks[0]] }));
   await expect(page.getByRole("region", { name: "Son sonuçlar" }).getByTitle("web-low · İptal edildi")).toBeVisible();
 });
+
+test("carries a carton only on robots whose live Executor status reports a load", async ({ page }) => {
+  await trace(page);
+  let socket!: WebSocketRoute;
+  await feed(page, route => {
+    socket = route;
+    route.send(JSON.stringify({ ...fixture, robots: [{ ...valid, loaded: true }, { ...invalid, loaded: false }] }));
+    const tf = telemetry(route);
+    tf.connect();
+    tf.poses();
+  });
+  await page.goto("/?trace=1");
+  const loaded = () => page.evaluate(() => Object.fromEntries((Reflect.get(window, "scene_frame")?.robots ?? [])
+    .map(({ robot_id, loaded }: { robot_id: string; loaded: boolean }) => [robot_id, loaded])));
+  await expect.poll(loaded).toEqual({ robot_alpha: true, robot_beta: false });
+  socket.send(JSON.stringify({ ...fixture, sequence: fixture.sequence + 1,
+    robots: [{ ...valid, loaded: true, telemetry: "STALE" }, { ...invalid, loaded: true }] }));
+  await expect.poll(loaded).toEqual({ robot_alpha: false, robot_beta: true });
+});

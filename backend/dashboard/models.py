@@ -39,6 +39,7 @@ class Robot(DisplayModel):
     charging: Literal["CHARGING", "NOT_CHARGING", "UNAVAILABLE"]
     charging_station_id: str | None
     active_task_id: str | None
+    loaded: bool | None = None
 
 
 class Task(DisplayModel):

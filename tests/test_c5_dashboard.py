@@ -379,3 +379,43 @@ def test_scene_socket_close_during_send_is_a_disconnect(tmp_path):
         ), 1)
 
     asyncio.run(run())
+
+
+def test_loaded_follows_live_executor_status_only(tmp_path):
+    async def scenario(store):
+        core, robot_ids = build_fleet_manager_from_config()
+        robot_id = robot_ids[0]
+        now = [15.0]
+        sim_ns = [10_000_000_000]
+        consumer = FleetEventLoop(store, core, clock=lambda: now[0])
+        consumer.bind_battery_clock(lambda: sim_ns[0])
+        consumer.enable_dashboard_sampling()
+        await consumer.start()
+        session = str(uuid4())
+
+        def robot():
+            fleet = publisher.project(consumer.dashboard_sample(), "scenario", 1, datetime.now(timezone.utc))
+            return next(r for r in fleet.robots if r.robot_id == robot_id)
+
+        async def status(seq, loaded):
+            return await consumer.submit(Event("ROBOT_STATUS", dict(
+                robot_id=robot_id, status_seq=seq, publisher_session_id=session, current_epoch=0,
+                current_task_id=None, state=RobotState.STATE_IDLE, current_phase=0, is_loaded=loaded,
+                timestamp_sec=now[0], source_status_ns=sim_ns[0], pose=Pose2D(3, 4, 1.5),
+                pose_sample_ns=sim_ns[0], pose_valid_until=now[0] + 2, battery_soc_percent=80.0,
+                battery_energy_wh=80.0, battery_sample_ns=sim_ns[0], battery_valid_until=now[0] + 2)))
+
+        try:
+            assert robot().loaded is None
+            assert await status(1, False) == "APPLIED"
+            assert (robot().telemetry, robot().loaded) == ("LIVE", False)
+            now[0] += .2
+            assert await status(2, True) == "APPLIED"
+            assert (robot().telemetry, robot().loaded) == ("LIVE", True)
+            now[0] += 10
+            assert robot().telemetry != "LIVE" and robot().loaded is None
+        finally:
+            await consumer.close()
+
+    with closing(SQLiteStore(tmp_path / "loaded.db")) as store:
+        asyncio.run(scenario(store))

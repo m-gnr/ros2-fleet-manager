@@ -89,6 +89,8 @@ def _robot(core, robot, sample, now, sim_ns):
         battery_sim_ns=str(robot.battery_sample_ns) if robot.battery_sample_ns else None,
         charging=charging, charging_station_id=charging_station_id,
         active_task_id=active.task_id if active else None,
+        # Executor RobotStatus.is_loaded; withheld unless the product status itself is LIVE.
+        loaded=robot.is_loaded if status == "LIVE" else None,
     )
 
 

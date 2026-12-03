@@ -26,6 +26,17 @@ async function trace(page: Page) {
   });
 }
 
+async function openPage(page: Page, name: string) {
+  await page.locator(".page-menu summary").first().click();
+  await page.getByRole("link", { name }).click();
+}
+
+async function openRobot(page: Page, id: string = valid.robot_id) {
+  const tile = page.getByRole("button", { name: `Robot seç: ${id}`, exact: true });
+  if (await tile.getAttribute("aria-pressed") !== "true") await tile.click();
+  await expect(page.locator(".robot-details").getByRole("heading", { name: id })).toBeVisible();
+}
+
 async function warehouseReady(page: Page) {
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "scene_frame")?.warehouse)).toBe("grid");
 }
@@ -41,7 +52,8 @@ test("lists robots, selects by 3D scene and keyboard, and masks invalid battery"
   await page.goto("/?trace=1");
   const details = page.locator(".robot-details");
   await expect(page.getByRole("button", { name: /^Robot seç:/ })).toHaveCount(2);
-  await expect(details.getByRole("heading", { name: "robot_alpha" })).toBeVisible();
+  await expect(details).toHaveCount(0);
+  await openRobot(page);
   await expect(details.getByRole("meter")).toHaveAttribute("aria-valuenow", "72.5");
   const beta = page.getByRole("button", { name: "Robot seç: robot_beta" });
   await beta.focus();
@@ -65,10 +77,10 @@ test("lists robots, selects by 3D scene and keyboard, and masks invalid battery"
   await expect(details.getByRole("heading", { name: "robot_alpha" })).toBeVisible();
   await expect(beta).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator('.scene-label[data-robot-id="robot_alpha"]')).toHaveClass(/selected/);
-  await page.getByRole("link", { name: "Görevler" }).click();
+  await openPage(page, "Görevler");
   await expect(page.getByRole("rowheader", { name: "task_test" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Atandı" })).toBeVisible();
-  await page.getByRole("link", { name: "İstasyonlar / Şarj" }).click();
+  await openPage(page, "İstasyonlar / Şarj");
   await expect(page.getByRole("rowheader", { name: "dock_test" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "İşgal altında" })).toBeVisible();
 });
@@ -92,6 +104,7 @@ test("rejects older snapshots and resynchronizes after a disconnected socket", a
   await expect.poll(() => sockets.length).toBeGreaterThan(0);
   sockets.at(-1)!.send(JSON.stringify(fixture));
   await expect(page.getByText("Bağlı", { exact: true })).toBeVisible();
+  await openRobot(page);
   const details = page.locator(".robot-details");
   const inactive = { ...valid, state: "ERROR", battery_reliability: "STALE", battery_soc_percent: null };
   sockets.at(-1)!.send(JSON.stringify({ ...fixture, sequence: 7, robots: [inactive] }));
@@ -138,7 +151,7 @@ test("hides short outages, retries transient failures, and refreshes the task ca
   const initialSocket = sockets.at(-1)!;
   initialSocket.send(JSON.stringify(fixture));
   await expect(page.getByText("Bağlı", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Görevler" }).click();
+  await openPage(page, "Görevler");
   await expect(page.getByText("Bağlı", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Alım noktası" })).toBeVisible();
   await expect.poll(() => catalogRequests).toBe(1);
@@ -197,7 +210,7 @@ test("waits through a delayed task API response and prevents a second submission
   const refresh = setInterval(() => liveSocket.send(JSON.stringify({ ...fixture, sequence: ++sequence })), 500);
   try {
   await expect(page.getByText("Bağlı", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Görevler" }).click();
+  await openPage(page, "Görevler");
   await page.getByLabel("Alım noktası").selectOption("pickup");
   await page.getByLabel("Teslim noktası").selectOption("dropoff");
   const submit = page.getByRole("button", { name: "Görevi gönder" });
@@ -300,8 +313,9 @@ test("fits, follows, orbits, pans, zooms and displays at mobile widths", async (
       await expect(viewport.locator("canvas")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
-    await page.locator(".robot-details > summary").click();
-    await expect(page.locator(".robot-details .details-body")).toBeHidden();
+    await openRobot(page);
+    await page.getByRole("button", { name: "Ayrıntıları kapat" }).click();
+    await expect(page.locator(".robot-details")).toHaveCount(0);
   } finally {
     clearInterval(timer);
   }
@@ -328,6 +342,7 @@ test("keeps product and TF validity separate, clears the observed plan at an epo
   const details = page.locator(".robot-details");
   const state = details.getByTestId("tf-status");
   socket.send(JSON.stringify(fixture));
+  await openRobot(page);
   await expect(details.getByRole("meter")).toBeVisible();
   await expect(state).toHaveText("NO_DATA");
   await expect(page.locator(".scene-label:visible")).toHaveCount(0);
@@ -388,6 +403,7 @@ test("keeps TF live across product-only outage on one open socket", async ({ pag
     socket.send(JSON.stringify(fixture));
     tf.connect();
     tf.poses();
+    await openRobot(page);
     const details = page.locator(".robot-details");
     await expect(details.getByTestId("tf-status")).toHaveText("LIVE");
     const stableConnections = connectionCount;
@@ -431,11 +447,11 @@ test("keeps the snapshot strip, warehouse, and fleet cards in view across respon
   await expect(metrics.locator(".metric").filter({ hasText: "Canlı telemetri" })).toHaveAttribute("title", /^Doğrulanmış kaynak/);
   await expect(metrics.locator(".metric").filter({ hasText: "Şarjda" })).toHaveAttribute("title", /^Doğrulanmış C4 ölçümü/);
   const metric = (label: string) => metrics.locator(".metric").filter({ hasText: label }).locator("dd");
-  for (const [label, value] of [["Toplam robot", "2"], ["Canlı telemetri", "2"], ["Görevler", "52 aktif"], ["Şarjda", "1"]]) {
+  for (const [label, value] of [["Toplam robot", "2"], ["Canlı telemetri", "2"], ["Görevler", "2/5"], ["Şarjda", "1"]]) {
     await expect(metric(label)).toHaveText(value);
   }
   peer.send(JSON.stringify({ ...current, sequence: current.sequence + 1, task_counts: { total: 6, queued: 2, active: 2 } }));
-  await expect(metric("Görevler")).toHaveText("62 aktif");
+  await expect(metric("Görevler")).toHaveText("2/6");
   const canvas = page.locator(".scene-viewport canvas");
   const cards = page.getByRole("button", { name: /^Robot seç:/ });
   for (const [width, height, minSceneHeight] of [[1440, 900, 535], [1280, 850, 485], [1920, 1080, 715], [390, 844, 300]]) {
@@ -449,11 +465,14 @@ test("keeps the snapshot strip, warehouse, and fleet cards in view across respon
       expect((await metrics.boundingBox())!.height).toBeLessThan(52);
       expect((await cards.nth(0).boundingBox())!.y).toBe((await cards.nth(1).boundingBox())!.y);
       for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
-      const details = page.locator(".robot-details");
-      await expect(details).toBeInViewport({ ratio: 1 });
       const scene = (await page.locator(".scene-panel").boundingBox())!;
-      expect(Math.abs((await details.boundingBox())!.height - scene.height)).toBeLessThanOrEqual(1);
-      expect(height - (await cards.nth(1).boundingBox())!.y - (await cards.nth(1).boundingBox())!.height).toBeGreaterThan(0);
+      const side = (await page.locator(".overview-side").boundingBox())!;
+      expect(Math.abs(side.height - scene.height)).toBeLessThanOrEqual(1);
+      expect(side.x).toBeGreaterThan(scene.x + scene.width);
+      await openRobot(page);
+      await expect(page.locator(".robot-details")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("region", { name: "Aktif görevler" })).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
     } else {
       const secondCard = (await cards.nth(1).boundingBox())!;
       expect(secondCard.x + secondCard.width).toBeLessThanOrEqual(width);
@@ -466,7 +485,8 @@ test("keeps the snapshot strip, warehouse, and fleet cards in view across respon
   const extra = { ...valid, robot_id: "robot_gamma" };
   peer.send(JSON.stringify({ ...current, sequence: current.sequence + 2, robots: [...current.robots, extra] }));
   await expect(metric("Toplam robot")).toHaveText("3");
-  expect(await page.locator(".robot-list").evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
+  await expect(cards).toHaveCount(3);
+  for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
   await cards.nth(2).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".robot-details").getByRole("heading", { name: extra.robot_id })).toBeVisible();
@@ -476,10 +496,11 @@ test("scrolls expanded details while keeping the panel heading and robot identit
   await page.setViewportSize({ width: 1280, height: 720 });
   await feed(page, (socket) => socket.send(JSON.stringify(fixture)));
   await page.goto("/");
+  await openRobot(page);
   const panel = page.locator(".robot-details");
   await panel.getByText("Konum ve ölçüm zamanı", { exact: true }).click();
   const identity = panel.getByRole("heading", { name: valid.robot_id });
-  const title = panel.getByRole("heading", { name: "Robot ayrıntıları" });
+  const title = page.getByRole("heading", { name: "Robotlar" });
   const before = await Promise.all([identity.boundingBox(), title.boundingBox()]);
   const scroller = panel.locator(".details-scroll");
   expect(await scroller.evaluate(e => {
@@ -624,6 +645,7 @@ for (const [state, taskId] of [["IDLE", null], ["EXECUTING_TASK", "task_test"]] 
     });
     try {
       await page.goto("/");
+      await openRobot(page);
       const details = page.locator(".robot-details");
       const status = details.getByTestId("plan-status");
       await expect(details.getByTestId("tf-status")).toHaveText("LIVE");
@@ -646,6 +668,7 @@ test("shows source-reported reception age separately from ROS timestamps", async
     route.send(JSON.stringify(fixture));
   });
   await page.goto("/");
+  await openRobot(page);
   const details = page.locator(".robot-details");
   await expect(details.getByText("Az önce")).toBeVisible();
   const older = { ...valid, status_age_sec: 2.8 };
@@ -704,10 +727,10 @@ test("disposes orbit listeners and the WebGL context when leaving the overview",
   await expect.poll(() => page.evaluate(() => Boolean(Reflect.get(window, "scene_frame")))).toBe(true);
   const canvas = await page.locator(".scene-viewport canvas").elementHandle();
   await canvas.evaluate((node) => node.addEventListener("webglcontextlost", () => { node.dataset.contextLost = "true"; }));
-  await page.getByRole("link", { name: "Görevler" }).click();
+  await openPage(page, "Görevler");
   await expect.poll(() => canvas.evaluate((node) => [node.isConnected, node.dataset.orbitDisposed, node.dataset.contextLost]))
     .toEqual([false, "true", "true"]);
-  await page.getByRole("link", { name: "Genel görünüm" }).click();
+  await openPage(page, "Genel görünüm");
   await expect(page.locator(".scene-viewport canvas")).toBeVisible();
 });
 
@@ -734,14 +757,14 @@ test("places verified operation markers on map coordinates and prioritizes the s
   const point = (id: string) => page.locator(`.scene-point-tooltip[data-operation-point="${id}"]`);
   const initialPoints = () => page.evaluate(() => Reflect.get(window, "scene_frame")?.points.map(({ key }: { key: string }) => key));
   await expect.poll(initialPoints).toContain("pickup:other_task");
+  await openRobot(page);
   const ownership = page.locator(".robot-details details").filter({ hasText: "İstasyon sahipliği" });
   await ownership.getByText("İstasyon sahipliği", { exact: true }).click();
   await expect(ownership.getByText("dock_test · İşgal altında", { exact: true })).toBeVisible();
   await expect(ownership.getByText("robot_alpha", { exact: true })).toHaveCount(2);
   const marker = page.locator('button[data-robot-id="robot_alpha"]');
   await expect(marker).toHaveClass(/state-charging/);
-  const preview = page.locator(".robot-model-preview");
-  await expect(preview.getByRole("img")).toBeVisible();
+  const preview = page.locator(".robot-details");
   await expect(preview).toContainText("Şarj oluyor");
   await expect(page.locator("canvas")).toHaveCount(1);
   await expect.poll(initialPoints).toContain("station:park_test");
@@ -804,7 +827,6 @@ test("places verified operation markers on map coordinates and prioritizes the s
   await expect.poll(dockAfterStale).toMatchObject({ owner: undefined, chargingRobot: undefined,
     detail: "İşgal altında" });
   await expect(marker).not.toHaveAttribute("data-charging", "true");
-  await expect(preview).not.toContainText("Şarj oluyor");
   await socket!.close();
   await expect.poll(dockAfterStale).toMatchObject({ owner: undefined, chargingRobot: undefined,
     detail: "Son eşitleme" });
@@ -956,4 +978,65 @@ test("cuts diagonal overlap at the shared bisector and leaves distant pads squar
   expect(dropoff.vertices.every(([x, y]) => projection(x + dx, y + dy) >= middle - 1e-12)).toBe(true);
   expect(pickup.vertices.some(([x, y]) => Math.abs(projection(x, y) - middle) < 1e-12)).toBe(true);
   expect(taskPad(.95, -.14, true)).toBeUndefined();
+});
+
+test("picks endpoints by location name, pulses hovered bays and previews the pickup-dropoff link", async ({ page }) => {
+  await trace(page);
+  const { staticWarehouse } = await import("../src/scene/warehouseProfile.generated");
+  await page.route("**/api/task-catalog", route => route.fulfill({ json: {
+    layout: staticWarehouse.layout, enabled: true, profile_digest: staticWarehouse.profile_digest,
+    backend_session_id: backend, source_session_id: producer,
+  } }));
+  await feed(page, socket => socket.send(JSON.stringify(fixture)));
+  await page.goto("/?trace=1");
+  await warehouseReady(page);
+  const picker = page.getByRole("form", { name: "Görev ata" });
+  const chip = (label: string) => picker.getByRole("button", { name: new RegExp(`^${label} · `) });
+  const bay = (id: string) => page.locator(`.scene-bay-label[data-bay-id="${id}"]`);
+  const preview = () => page.evaluate(() => Reflect.get(window, "scene_frame")?.preview);
+  await expect(bay("pick_A1")).toHaveText("A1");
+  await expect(bay("delivery-01")).toHaveText("S1");
+  await expect(chip("A1")).toBeEnabled();
+  await expect(chip("M1")).toBeEnabled();
+  await expect(chip("P1")).toBeDisabled();
+  await chip("A1").hover();
+  await expect(bay("pick_A1")).toHaveAttribute("data-pulse", "true");
+  await chip("A1").click();
+  await expect(bay("pick_A1")).toHaveAttribute("data-selected", "pickup");
+  await expect(picker.getByLabel("Alma noktası")).toHaveText("A1");
+  await expect(chip("M1")).toBeDisabled();
+  await chip("A1").click();
+  await expect(picker.getByLabel("Alma noktası")).toHaveText("—");
+  await expect(bay("pick_A1")).not.toHaveAttribute("data-selected");
+  await expect(chip("M1")).toBeEnabled();
+  await chip("A1").click();
+  await expect(picker.getByLabel("Alma noktası")).toHaveText("A1");
+  await expect(chip("B2")).toBeEnabled();
+  await chip("P1").hover();
+  await expect(bay("packing_1")).toHaveAttribute("data-pulse", "true");
+  await expect(bay("pick_A1")).not.toHaveAttribute("data-pulse");
+  await expect.poll(preview).toEqual(["pick_A1", "packing_1"]);
+  await chip("P1").click();
+  await page.mouse.move(0, 0);
+  await expect(bay("packing_1")).toHaveAttribute("data-selected", "dropoff");
+  await expect(picker.getByLabel("Teslim noktası")).toHaveText("P1");
+  await expect(picker.getByRole("button", { name: "Görevi gönder" })).toBeEnabled();
+  await expect.poll(preview).toEqual(["pick_A1", "packing_1"]);
+  const priority = picker.getByRole("radiogroup", { name: "Öncelik" });
+  await expect(priority.getByRole("radio", { name: "Düşük" })).toHaveAttribute("aria-checked", "true");
+  await priority.getByRole("radio", { name: "Yüksek" }).click();
+  await expect(priority.getByRole("radio", { name: "Yüksek" })).toHaveAttribute("aria-checked", "true");
+  await expect(priority.getByRole("radio", { name: "Düşük" })).toHaveAttribute("aria-checked", "false");
+  await chip("S1").click();
+  await expect(picker.getByLabel("Alma noktası")).toHaveText("A1");
+  await expect(picker.getByLabel("Teslim noktası")).toHaveText("S1");
+  await expect.poll(preview).toEqual(["pick_A1", "delivery-01"]);
+  await chip("S1").click();
+  await expect(picker.getByLabel("Teslim noktası")).toHaveText("—");
+  await expect(picker.getByLabel("Alma noktası")).toHaveText("A1");
+  await expect(chip("P1")).toBeEnabled();
+  await chip("P1").click();
+  await picker.getByRole("button", { name: "Seçimi temizle" }).click();
+  await expect.poll(preview).toBeNull();
+  await expect(bay("pick_A1")).not.toHaveAttribute("data-selected");
 });

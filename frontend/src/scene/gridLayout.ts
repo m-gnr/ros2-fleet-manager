@@ -17,7 +17,7 @@ const layout = z.object({
   approach_clearance_m: z.number().positive().nullable().optional(),
   transfer_points: z.array(z.object({ id: z.string(), kind: transferKind, pose,
     zone_id: z.string().nullable().optional(), rack_id: z.string().nullable().optional(),
-    roles: z.array(transferKind).nullable().optional() })),
+    roles: z.array(transferKind).nullable().optional(), label: z.string().nullable().optional() })),
   example_tasks: z.array(z.object({ id: z.string(), pickup: z.string(), dropoff: z.string(),
     priority: z.enum(['LOW', 'MEDIUM', 'HIGH']) })).optional(),
 })

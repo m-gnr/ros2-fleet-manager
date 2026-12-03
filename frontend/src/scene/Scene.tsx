@@ -1,7 +1,10 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { memo, useLayoutEffect, useRef, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { Box3, Group, PerspectiveCamera, Quaternion, Ray, Vector3, type Object3D } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { Line2 } from 'three/addons/lines/Line2.js'
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { Burger, burgerSize, frontMarkerX, robotVisualScale } from './Burger'
 import {
   followDistance, followTarget, maxCameraDistance, minCameraDistance, startOffset, targetHeight, topAngle,
@@ -36,6 +39,9 @@ type SceneProps = {
   labels: Map<string, HTMLSpanElement>
   markers: Map<string, HTMLButtonElement>
   parkLabels: Map<string, HTMLSpanElement>
+  bayLabels: Map<string, HTMLSpanElement>
+  /** Catalog IDs of the operator's pickup and dropoff candidate, drawn as a preview arc. */
+  preview?: readonly [pickup: string, dropoff: string]
   points: OperationPoint[]
   activePointKey?: string
   tooltip: RefObject<HTMLDivElement | null>
@@ -61,7 +67,7 @@ function overlaps(a: ScreenRect, b: ScreenRect) {
   return a.left < b.right + 4 && a.right + 4 > b.left && a.top < b.bottom + 3 && a.bottom + 3 > b.top
 }
 
-function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, parkLabels, points, activePointKey, tooltip, robotIds, selected, onSelect, trace, routes }: SceneProps) {
+function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, parkLabels, bayLabels, points, activePointKey, tooltip, robotIds, selected, onSelect, trace, routes }: SceneProps) {
   const models = useRef(new Map<string, Group>()).current
   const orbit = useRef<OrbitControls | null>(null)
   const lastPose = useRef<Pose>(undefined)
@@ -414,6 +420,24 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
         occupied.push(rect)
       }
     }
+    for (const point of points) {
+      const label = point.catalogId ? bayLabels.get(point.key) : undefined
+      if (!label) continue
+      screen.fromArray(point.position).project(camera)
+      if (Math.abs(screen.x) > 1 || Math.abs(screen.y) > 1 || Math.abs(screen.z) > 1) {
+        label.style.visibility = 'hidden'
+        continue
+      }
+      const x = (screen.x + 1) / 2 * size.width
+      const y = (1 - screen.y) / 2 * size.height
+      const rect = { left: x - label.offsetWidth / 2, right: x + label.offsetWidth / 2,
+        top: y - label.offsetHeight / 2, bottom: y + label.offsetHeight / 2 }
+      // Selected or pulsing bays stay visible; plain names give way to robot labels.
+      const emphasized = label.dataset.selected || label.dataset.pulse
+      label.style.visibility = rect.left >= 3 && rect.right <= size.width - 3 && rect.top >= 3 &&
+        rect.bottom <= size.height - 3 && (emphasized || !occupied.some(other => overlaps(rect, other))) ? 'visible' : 'hidden'
+      label.style.transform = `translate(${rect.left}px, ${rect.top}px)`
+    }
     const activePoint = points.find(point => point.key === activePointKey)
     const bubble = tooltip.current
     if (bubble && activePoint) {
@@ -489,6 +513,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
             shadowMapEnabled: gl.shadowMap.enabled,
           },
           routeHiddenRacks: [...hiddenRacks],
+          preview: scene.getObjectByName('task-preview-arc')?.userData.endpoints ?? null,
           cutaway: cutaways.current.filter(({ object }) => !object.visible).map(({ object }) => object.name),
           points: points.map(point => {
             const root = scene.getObjectByName(point.key)!
@@ -528,6 +553,40 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
   </group>)
 }
 
+const previewColor = '#6554b5'
+
+/** Dashed arc between the chosen pickup and dropoff. A visual link, not a planned Nav2 route. */
+function PreviewArc({ points, preview }: { points: OperationPoint[]; preview?: SceneProps['preview'] }) {
+  const invalidate = useThree(state => state.invalidate)
+  const from = preview && points.find(point => point.catalogId === preview[0])?.position
+  const to = preview && points.find(point => point.catalogId === preview[1])?.position
+  const line = useMemo(() => {
+    if (!from || !to) return undefined
+    const [x1, , z1] = from
+    const [x2, , z2] = to
+    const lift = Math.min(2.4, .45 + .18 * Math.hypot(x2 - x1, z2 - z1))
+    const positions: number[] = []
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40
+      positions.push(x1 + (x2 - x1) * t, .06 + 4 * lift * t * (1 - t), z1 + (z2 - z1) * t)
+    }
+    const arc = new Line2(new LineGeometry().setPositions(positions), new LineMaterial({
+      color: previewColor, linewidth: 3, dashed: true, dashSize: .28, gapSize: .16,
+      transparent: true, depthWrite: false, toneMapped: false,
+    }))
+    arc.computeLineDistances()
+    arc.name = 'task-preview-arc'
+    arc.frustumCulled = false
+    arc.userData.endpoints = [preview![0], preview![1]]
+    return arc
+  }, [from?.join(), to?.join(), preview?.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    invalidate()
+    return () => { line?.geometry.dispose(); line?.material.dispose() }
+  }, [line, invalidate])
+  return line ? <primitive object={line} /> : null
+}
+
 const initialCamera = { position: [8, 11, 10] as [number, number, number], fov, near: 0.035, far: 240 }
 
 export default memo(function Scene(props: SceneProps) {
@@ -540,6 +599,7 @@ export default memo(function Scene(props: SceneProps) {
     {props.layout ? <GridWarehouse layout={props.layout} points={props.points} softShadows={!props.lowQuality} />
       : <WarehouseEnvironment softShadows={!props.lowQuality} />}
     {props.layout && <Exterior layout={props.layout} visible={props.showExterior} />}
+    <PreviewArc points={props.points} preview={props.preview} />
     <OperationMarkers points={props.points} grid={!!props.layout} dockApproach={props.layout?.dock_approach_m}
       onPointHover={props.onPointHover} onPointLeave={props.onPointLeave} onPointClick={props.onPointClick} />
     {props.costmap && <Costmap grid={props.costmap} />}

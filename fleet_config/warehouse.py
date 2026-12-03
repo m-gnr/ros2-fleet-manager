@@ -91,6 +91,8 @@ class TransferPoint(Geometry):
     zone_id: str | None = Field(default_factory=lambda: None)
     rack_id: str | None = Field(default_factory=lambda: None)
     roles: list[TransferKind] | None = Field(default_factory=lambda: None)
+    # Short operator-facing name (for example A1 or S2); the id stays the API key.
+    label: Annotated[str, Field(pattern=r"^[A-Z]{1,2}[0-9]{1,2}$")] | None = Field(default_factory=lambda: None)
 
     def accepts(self, role):
         return role in (self.roles if self.roles is not None else [self.kind])
@@ -252,6 +254,9 @@ class WarehouseLayout(Geometry):
                     dx, dy = face_x - x, face_y - y
                     if hypot(dx, dy) < .4 or dx*cos(yaw) + dy*sin(yaw) < hypot(dx, dy) * .99:
                         raise ValueError(f"{point.id}: approach must face its rack from free floor")
+        labels = [point.label for point in self.transfer_points if point.label is not None]
+        if len(set(labels)) != len(labels):
+            raise ValueError("warehouse transfer point labels must be unique")
         catalog = {point.id: point for point in self.transfer_points}
         if len({task.id for task in self.example_tasks}) != len(self.example_tasks):
             raise ValueError("warehouse example task IDs must be unique")

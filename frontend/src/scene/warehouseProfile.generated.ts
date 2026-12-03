@@ -250,6 +250,7 @@ export const staticWarehouse = {
       {
         "id": "pick_A1",
         "kind": "pickup",
+        "label": "A1",
         "pose": {
           "x": -7.0,
           "y": 5.75,
@@ -265,6 +266,7 @@ export const staticWarehouse = {
       {
         "id": "pick_A2",
         "kind": "pickup",
+        "label": "A2",
         "pose": {
           "x": 2.25,
           "y": 5.75,
@@ -280,6 +282,7 @@ export const staticWarehouse = {
       {
         "id": "pick_B1",
         "kind": "pickup",
+        "label": "B1",
         "pose": {
           "x": -7.0,
           "y": 2.5,
@@ -295,6 +298,7 @@ export const staticWarehouse = {
       {
         "id": "pick_B2",
         "kind": "pickup",
+        "label": "B2",
         "pose": {
           "x": 6.0,
           "y": 2.5,
@@ -310,6 +314,7 @@ export const staticWarehouse = {
       {
         "id": "pick_C1",
         "kind": "pickup",
+        "label": "C1",
         "pose": {
           "x": -7.0,
           "y": -0.75,
@@ -325,6 +330,7 @@ export const staticWarehouse = {
       {
         "id": "pick_C2",
         "kind": "pickup",
+        "label": "C2",
         "pose": {
           "x": 6.0,
           "y": -0.75,
@@ -340,6 +346,7 @@ export const staticWarehouse = {
       {
         "id": "pick_D1",
         "kind": "pickup",
+        "label": "D1",
         "pose": {
           "x": -8.0,
           "y": -4.0,
@@ -355,6 +362,7 @@ export const staticWarehouse = {
       {
         "id": "pick_D2",
         "kind": "pickup",
+        "label": "D2",
         "pose": {
           "x": 7.0,
           "y": -4.0,
@@ -370,6 +378,7 @@ export const staticWarehouse = {
       {
         "id": "pick_E1",
         "kind": "pickup",
+        "label": "E1",
         "pose": {
           "x": -5.0,
           "y": -4.75,
@@ -385,6 +394,7 @@ export const staticWarehouse = {
       {
         "id": "pick_E2",
         "kind": "pickup",
+        "label": "E2",
         "pose": {
           "x": 3.0,
           "y": -4.75,
@@ -400,6 +410,7 @@ export const staticWarehouse = {
       {
         "id": "inbound_1",
         "kind": "pickup",
+        "label": "M1",
         "pose": {
           "x": -13.75,
           "y": -1.25,
@@ -412,6 +423,7 @@ export const staticWarehouse = {
       {
         "id": "inbound_2",
         "kind": "pickup",
+        "label": "M2",
         "pose": {
           "x": -13.75,
           "y": 1.25,
@@ -424,6 +436,7 @@ export const staticWarehouse = {
       {
         "id": "packing_1",
         "kind": "dropoff",
+        "label": "P1",
         "pose": {
           "x": -2.75,
           "y": -7.75,
@@ -436,6 +449,7 @@ export const staticWarehouse = {
       {
         "id": "packing_2",
         "kind": "dropoff",
+        "label": "P2",
         "pose": {
           "x": 0.75,
           "y": -7.75,
@@ -448,6 +462,7 @@ export const staticWarehouse = {
       {
         "id": "delivery-01",
         "kind": "dropoff",
+        "label": "S1",
         "pose": {
           "x": 13.75,
           "y": -6.75,
@@ -460,6 +475,7 @@ export const staticWarehouse = {
       {
         "id": "shipping_2",
         "kind": "dropoff",
+        "label": "S2",
         "pose": {
           "x": 13.75,
           "y": -5.25,
@@ -472,6 +488,7 @@ export const staticWarehouse = {
       {
         "id": "shipping_3",
         "kind": "dropoff",
+        "label": "S3",
         "pose": {
           "x": 13.75,
           "y": -3.75,
@@ -484,6 +501,7 @@ export const staticWarehouse = {
       {
         "id": "quality_1",
         "kind": "dropoff",
+        "label": "K1",
         "pose": {
           "x": 1.5,
           "y": 0.5,
@@ -748,6 +766,6 @@ export const staticWarehouse = {
       }
     ]
   },
-  "profile_digest": "e9dfb0d9cb428e822faa50606fdae99cb7d7dbf8262a15d263ee339ec191f56c",
+  "profile_digest": "abd55debd7ee5858fed6e546bfdd402851521d157c9331272939c6726162f0dd",
   "profile_id": "warehouse_distributed_30x18"
 } as const

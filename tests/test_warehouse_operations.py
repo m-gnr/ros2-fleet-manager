@@ -71,6 +71,23 @@ def test_blocked_approach_and_invalid_example_are_rejected(tmp_path):
         load_config(path)
 
 
+def test_transfer_point_labels_are_short_unique_and_cover_the_catalog(tmp_path):
+    points = load_config(PROFILE).warehouse.transfer_points
+    labels = {p.id: p.label for p in points}
+    assert all(labels.values()) and len(set(labels.values())) == len(points)
+    assert {labels[i] for i in ('pick_A1', 'inbound_1', 'packing_1', 'delivery-01', 'quality_1')} == {'A1', 'M1', 'P1', 'S1', 'K1'}
+    for mutate, message in ((lambda t: t.__setitem__('label', labels['pick_A2']), 'labels must be unique'),
+                            (lambda t: t.__setitem__('label', 'raf-a1'), 'label')):
+        raw = read_yaml(PROFILE)
+        for robot in raw['robots']:
+            robot['nav2_params_path'] = str(PROFILE.parent/robot['nav2_params_path'])
+        mutate(raw['warehouse']['transfer_points'][0])
+        path = tmp_path/'profile.yaml'
+        path.write_text(yaml.safe_dump(raw, allow_unicode=True))
+        with pytest.raises(ValueError, match=message):
+            load_config(path)
+
+
 def test_web_tasks_use_catalog_owner_session_and_idempotent_request(tmp_path):
     async def scenario(folder):
         config = load_config(PROFILE)

@@ -1,4 +1,4 @@
-import { Box, Crosshair, Layers, Maximize, Orbit, RotateCcw, Scan } from "lucide-react";
+import { Box, CircleAlert, Crosshair, Layers, Maximize, Orbit, RotateCcw, Scan } from "lucide-react";
 import { Component, Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cameraLabels, resetCamera, selectCamera, type CameraCommand, type CameraMode } from "./scene/camera";
 import type { Fleet as SceneView } from "./scene/fleet";
@@ -12,6 +12,7 @@ import type { Fleet } from "./fleet";
 import { useGridLayout } from "./scene/useGridLayout";
 import { useCostmap } from "./scene/Costmap";
 import { operationPoints } from "./scene/operationPoints";
+import { previewTarget, type TaskDraft } from "./scene/taskDraft";
 
 const Scene = lazy(() => import("./scene/Scene"));
 const modes = [
@@ -31,9 +32,10 @@ class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
-export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, onSelect }: {
+export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, onSelect, draft = {}, brand, status }: {
   fleet: Fleet | null; connected: boolean;
-  feed: SceneFeed; view: SceneView; robotIds: string[]; selected?: string; onSelect: (id: string) => void;
+  feed: SceneFeed; view: SceneView; robotIds: string[]; selected?: string; onSelect: (id: string) => void; draft?: TaskDraft;
+  brand?: ReactNode; status?: ReactNode;
 }) {
   const [command, setCommand] = useState<CameraCommand>({ mode: "free", reset: 0 });
   const [lowQuality, setLowQuality] = useState(false);
@@ -43,6 +45,7 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
   const markers = useRef(new Map<string, HTMLButtonElement>()).current;
   const labels = useRef(new Map<string, HTMLSpanElement>()).current;
   const parkLabels = useRef(new Map<string, HTMLSpanElement>()).current;
+  const bayLabels = useRef(new Map<string, HTMLSpanElement>()).current;
   const tooltip = useRef<HTMLDivElement>(null);
   const [pointPopup, setPointPopup] = useState<{ key: string; pinned: boolean } | null>(null);
   const profile = useGridLayout(fleet?.backend_session_id, fleet?.source_session_id);
@@ -58,6 +61,9 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
   const popupRole = popupPoint?.kind === 'pickup' ? 'Alma' : popupPoint?.kind === 'dropoff' ? 'Bırakma' :
     popupPoint?.kind === 'neutral' ? 'Çift rollü' : popupPoint?.kind === 'unknown' ? 'Rol bilinmiyor' :
     popupPoint?.kind === 'CHARGING' ? 'Şarj alanı' : popupPoint?.kind === 'PARKING' ? 'Park alanı' : 'Güvenli bekleme';
+  const target = previewTarget(layout, draft);
+  const preview = useMemo(() => draft.pickup && target ? [draft.pickup, target] as const : undefined, [draft.pickup, target]);
+  const bayName = (id: string) => layout?.transfer_points.find(point => point.id === id)?.label ?? id;
   const live = robotIds.filter((id) => view.robots.get(id)?.status === "LIVE").length;
 
   useEffect(() => {
@@ -75,17 +81,21 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
 
   return <section className="card scene-panel" aria-labelledby="scene-heading">
     <div className="card-heading">
-      <div className="scene-heading"><span className="scene-icon"><Box size={17} /></span>
-        <div><h2 id="scene-heading">Depo görünümü</h2><p>ROS TF · map çerçevesi</p></div></div>
-      <div className="scene-legend"><span className="tag map-tag">{layout ? 'DOĞRULANMIŞ DEPO HARİTASI' : 'HARİTA BEKLENİYOR'}</span>
-        <small>{profile?.mismatch ? "Izgara profili filo snapshot’ıyla eşleşmedi." :
-          layout ? `Ortak YAML · ${profile.profileId} · ${profile.profileDigest.slice(0, 12)}` : "Seçili profil için doğrulanmış harita yok."}</small></div>
+      <div className="scene-heading">{brand ?? <span className="scene-icon"><Box size={17} /></span>}
+        <h2 id="scene-heading" className="sr-only">Depo görünümü · ROS TF, map çerçevesi</h2></div>
+      {/* Profile provenance stays available to assistive tech; only problems are shown visually. */}
+      <div className={`scene-legend ${layout && !profile?.mismatch ? "sr-only" : ""}`}
+        title={layout ? `${profile.profileId} · ${profile.profileDigest.slice(0, 12)}` : undefined}>
+        {layout && !profile?.mismatch ? <>Doğrulanmış depo haritası · Ortak YAML · {profile.profileId} · {profile.profileDigest.slice(0, 12)}</>
+          : <><CircleAlert size={14} aria-hidden="true" />{profile?.mismatch ? "Izgara profili filo snapshot’ıyla eşleşmedi." : "Seçili profil için doğrulanmış harita yok."}</>}
+      </div>
+      {status}
     </div>
     <div className="scene-viewport" aria-label="Etkileşimli 3D depo">
       {layout ? <>
         <SceneBoundary>
           <Suspense fallback={<p className="scene-message" role="status">3D depo yükleniyor…</p>}>
-            <Scene showExterior={showExterior} layout={layout} costmap={showCostmap ? costmap : undefined} feed={feed} command={command} lowQuality={lowQuality} labels={labels} markers={markers} parkLabels={parkLabels}
+            <Scene showExterior={showExterior} layout={layout} costmap={showCostmap ? costmap : undefined} feed={feed} command={command} lowQuality={lowQuality} labels={labels} markers={markers} parkLabels={parkLabels} bayLabels={bayLabels} preview={preview}
               robotIds={robotIds} robotStates={robotStates} points={points} activePointKey={popupPoint?.key} tooltip={tooltip} selected={selected} onSelect={onSelect} routes={routes} trace={trace}
               onPointHover={key => setPointPopup(current => current?.pinned ? current : { key, pinned: false })}
               onPointLeave={key => setPointPopup(current => current?.key === key && !current.pinned ? null : current)}
@@ -94,6 +104,16 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
           </Suspense>
         </SceneBoundary>
       <div className="scene-labels">
+        {points.filter(point => point.catalogId).map(point => {
+          const id = point.catalogId!;
+          const role = id === draft.pickup ? 'pickup' : id === draft.dropoff ? 'dropoff' : undefined;
+          const pulse = id === draft.hover;
+          return <span key={point.key} className="scene-bay-label" data-bay-id={id} data-selected={role}
+            data-pulse={pulse || undefined} aria-hidden="true"
+            ref={node => { if (node) bayLabels.set(point.key, node); else bayLabels.delete(point.key); }}>
+            {bayName(id)}
+          </span>;
+        })}
         {points.filter(point => point.kind === 'PARKING').map(point =>
           <span key={point.key} className="scene-park-label" data-park-id={point.id}
             ref={node => { if (node) parkLabels.set(point.key, node); else parkLabels.delete(point.key); }}>
@@ -124,7 +144,7 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
           </Fragment>;
         })}
         {popupPoint && <div className="scene-point-tooltip" role="tooltip" data-operation-point={popupPoint.key} ref={tooltip}>
-          <strong>{popupPoint.catalogId ?? popupPoint.id}</strong>
+          <strong>{popupPoint.catalogId ? bayName(popupPoint.catalogId) : popupPoint.id}</strong>
           <span>{popupRole}{popupPoint.catalogRoles?.length === 2 && popupPoint.kind !== 'neutral' ? ' · çift rollü nokta' : ''}</span>
           {popupPoint.detail && <small>Durum: {popupPoint.detail}</small>}
           {popupPoint.owner && <small>Robot: {popupPoint.owner}</small>}

@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { ArrowDownToLine, ArrowUpFromLine, Send, X } from 'lucide-react';
+import type { TaskDraft } from './scene/taskDraft';
 import type { Fleet } from './fleet';
 import { layoutResponse, type GridLayout } from './scene/gridLayout';
 
@@ -63,11 +65,27 @@ export function useTaskCatalog(fleet: Fleet | null, connected: boolean) {
   return catalog?.session === session ? catalog : undefined;
 }
 
-export function TaskComposer({ catalog, fleet, connected }: {
-  catalog?: Catalog; fleet: Fleet | null; connected: boolean;
+const priorities = [['LOW', 'Düşük', 1], ['MEDIUM', 'Orta', 2], ['HIGH', 'Yüksek', 3]] as const;
+
+export function PriorityBars({ level }: { level: number }) {
+  return <span className="priority-bars" aria-hidden="true">
+    {[1, 2, 3].map(bar => <i key={bar} data-on={bar <= level || undefined} />)}
+  </span>;
+}
+
+const roleTitle = (roles: string[]) =>
+  roles.length === 2 ? 'Alma ve bırakma' : roles[0] === 'pickup' ? 'Yalnız alma' : 'Yalnız bırakma';
+
+export function TaskComposer({ catalog, fleet, connected, compact = false, draft = {}, onDraft }: {
+  catalog?: Catalog; fleet: Fleet | null; connected: boolean; compact?: boolean;
+  draft?: TaskDraft; onDraft?: Dispatch<SetStateAction<TaskDraft>>;
 }) {
-  const [pickup, setPickup] = useState('');
-  const [dropoff, setDropoff] = useState('');
+  const [localPickup, setLocalPickup] = useState('');
+  const [localDropoff, setLocalDropoff] = useState('');
+  const pickup = compact ? draft.pickup ?? '' : localPickup;
+  const dropoff = compact ? draft.dropoff ?? '' : localDropoff;
+  const setPickup = compact ? (id: string) => onDraft?.(current => ({ ...current, pickup: id || undefined })) : setLocalPickup;
+  const setDropoff = compact ? (id: string) => onDraft?.(current => ({ ...current, dropoff: id || undefined })) : setLocalDropoff;
   const [priority, setPriority] = useState('LOW');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [pending, setPending] = useState(false);
@@ -98,12 +116,75 @@ export function TaskComposer({ catalog, fleet, connected }: {
       }
       setMessage(`Fleet Manager kabul etti · ${body.task_id}${body.outcome === 'DUPLICATE' ? ' · önceki istek' : ''}`);
       setRequestId(crypto.randomUUID());
+      if (compact) onDraft?.({});
     } catch {
       setMessage('Görev kabulü doğrulanamadı. Tekrar gönderimde aynı istek kimliği kullanılacak.');
     } finally {
       clearTimeout(reconnectNotice);
       setPending(false);
     }
+  }
+
+  const pickupOptions = points.filter(point => accepts(point, 'pickup')).map(point =>
+    <option key={point.id} value={point.id}>{point.id}</option>);
+  const dropoffOptions = points.filter(point => accepts(point, 'dropoff')).map(point =>
+    <option key={point.id} value={point.id}>{point.id}</option>);
+  if (compact) {
+    const stage = pickup && !dropoff ? 'dropoff' : 'pickup';
+    const zones = new Map(catalog.layout.zones.map(zone => [zone.id, zone.label]));
+    const groups = new Map<string, typeof points>();
+    for (const point of points) {
+      const name = point.rack_id ? 'Raf' : zones.get(point.zone_id ?? '') ?? 'Diğer';
+      groups.set(name, [...groups.get(name) ?? [], point]);
+    }
+    const name = (id: string) => points.find(point => point.id === id)?.label ?? id;
+    const hover = (id?: string) => onDraft?.(current => ({ ...current, hover: id }));
+    const choose = (point: typeof points[number]) => {
+      refreshRequest();
+      // Clicking a chosen end again undoes it; without a pickup the dropoff has no meaning.
+      if (point.id === pickup) return onDraft?.(current => ({ hover: current.hover }));
+      if (point.id === dropoff) return onDraft?.(current => ({ ...current, dropoff: undefined }));
+      // With both ends chosen, a dropoff-only point swaps the dropoff; anything else starts over.
+      const swapDropoff = pickup && dropoff && !accepts(point, 'pickup');
+      if ((stage === 'dropoff' && accepts(point, 'dropoff')) || swapDropoff) onDraft?.(current => ({ ...current, dropoff: point.id }));
+      else onDraft?.(current => ({ ...current, pickup: point.id, dropoff: undefined }));
+    };
+    return <form className="task-picker" onSubmit={submit} aria-label="Görev ata">
+      <fieldset disabled={pending || !connected || !catalog.enabled}>
+        <div className="picker-head">
+          <span className="picker-slot pickup" data-active={stage === 'pickup' && !dropoff} data-filled={!!pickup} title="Alma noktası">
+            <ArrowUpFromLine size={13} aria-hidden="true" /><span aria-label="Alma noktası">{pickup ? name(pickup) : '—'}</span></span>
+          <span className="picker-slot dropoff" data-active={stage === 'dropoff'} data-filled={!!dropoff} title="Bırakma noktası">
+            <ArrowDownToLine size={13} aria-hidden="true" /><span aria-label="Teslim noktası">{dropoff ? name(dropoff) : '—'}</span></span>
+          <button type="submit" aria-label="Görevi gönder" title="Görevi gönder"
+            disabled={!pickup || !dropoff || pickup === dropoff}><Send size={15} /></button>
+          <button type="button" className="picker-clear" aria-label="Seçimi temizle" title="Seçimi temizle"
+            disabled={!pickup && !dropoff} onClick={() => { onDraft?.({}); refreshRequest(); }}><X size={14} /></button>
+        </div>
+        <div className="priority-segment" role="radiogroup" aria-label="Öncelik">
+          {priorities.map(([value, label, level]) => <button type="button" role="radio" key={value}
+            className={value.toLowerCase()} aria-checked={priority === value}
+            onClick={() => { setPriority(value); refreshRequest(); }}>
+            <PriorityBars level={level} />{label}</button>)}
+        </div>
+        {[...groups].map(([group, items]) => <div className="picker-group" key={group}>
+          <span>{group}</span>
+          <div role="group" aria-label={group}>{items.map(point => {
+            const roles = point.roles ?? [point.kind];
+            return <button type="button" key={point.id} className="picker-chip" data-roles={roles.join(' ')}
+              aria-label={`${name(point.id)} · ${roleTitle(roles)}`} title={`${point.id} · ${roleTitle(roles)}`}
+              aria-pressed={point.id === pickup || point.id === dropoff}
+              data-selected={point.id === pickup ? 'pickup' : point.id === dropoff ? 'dropoff' : undefined}
+              disabled={point.id !== pickup && point.id !== dropoff && !(pickup && dropoff) && !accepts(point, stage)}
+              onMouseEnter={() => hover(point.id)} onMouseLeave={() => hover(undefined)}
+              onFocus={() => hover(point.id)} onBlur={() => hover(undefined)}
+              onClick={() => choose(point)}>{name(point.id)}</button>;
+          })}</div>
+        </div>)}
+      </fieldset>
+      {!catalog.enabled && <p>Görev girişi kapalı.</p>}
+      {message && <p role="status">{message}</p>}
+    </form>;
   }
 
   return <section className="card task-composer" aria-labelledby="task-create-heading">
@@ -118,12 +199,10 @@ export function TaskComposer({ catalog, fleet, connected }: {
           {task.pickup} → {task.dropoff}</option>)}</select></label>
         <label>Alım noktası<select required aria-label="Alım noktası" value={pickup} onChange={event => {
           setPickup(event.target.value); refreshRequest();
-        }}><option value="">Nokta seçin</option>{points.filter(point => accepts(point, 'pickup')).map(point =>
-          <option key={point.id} value={point.id}>{point.id}</option>)}</select></label>
+        }}><option value="">Nokta seçin</option>{pickupOptions}</select></label>
         <label>Teslim noktası<select required aria-label="Teslim noktası" value={dropoff} onChange={event => {
           setDropoff(event.target.value); refreshRequest();
-        }}><option value="">Nokta seçin</option>{points.filter(point => accepts(point, 'dropoff')).map(point =>
-          <option key={point.id} value={point.id}>{point.id}</option>)}</select></label>
+        }}><option value="">Nokta seçin</option>{dropoffOptions}</select></label>
         <label>Öncelik<select aria-label="Öncelik" value={priority} onChange={event => {
           setPriority(event.target.value); refreshRequest();
         }}><option value="LOW">Düşük</option><option value="MEDIUM">Orta</option><option value="HIGH">Yüksek</option></select></label>

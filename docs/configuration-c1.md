@@ -113,6 +113,7 @@ Bölgeye eklenen isteğe bağlı `callout` noktası map çerçevesinde etiketin 
 | `zone_id` | Bölge kimliği | Noktanın alım/teslim türüne uygun bölge |
 | `rack_id` | Hizmet verilen raf bloğu | Var olan rafı gösterir, yaklaşma yönü en yakın raf yüzüne bakar |
 | `roles` | İzinli `pickup` / `dropoff` işlemleri | Boş ve yinelenen rol reddedilir. Raf noktası her iki işlemde kullanılabilir |
+| `label` | Operatöre gösterilen kısa yer adı: harf + sayı (`A1`, `S2`, `K1`). Ad rolü değil yeri anlatır; rol `roles` alanından gelir. `id` görev API anahtarı olarak kalır | İsteğe bağlı. `^[A-Z]{1,2}[0-9]{1,2}$` dışı ve yinelenen etiket reddedilir. 30 × 18 m profilinde raflar `A1`–`E2`, mal kabul `M1`–`M2`, paketleme `P1`–`P2`, sevkiyat `S1`–`S3`, kalite `K1` |
 | `example_tasks` | Örnek görev kimliği, alım ve teslim ID’leri, öncelik | Farklı uçlar, mevcut kimlikler ve uygun roller |
 | `approach_clearance_m` | m, yaklaşma merkezinin ihtiyatlı fiziksel yarıçapı | 30 × 18 m profilinde 0,45 m. Dolu raster hücresine değen veya çevre dışına çıkan zarf reddedilir |
 

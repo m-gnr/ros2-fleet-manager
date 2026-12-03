@@ -134,3 +134,14 @@ V6 saha düzeni ve hareketi korunur. Kullanıcının sonraki isteğiyle düz zem
 
 
 18 Kasım 2026 [performans çalışması](../validation/c5/performance-2026-11-18.md), kaynak/TF, FM/SQLite, ürün yayını ve Chrome gecikmesini ayrı ölçer. Üç robotlu görev ve görev sonrası park dönüşü ayrı kabul adımlarıdır; tamamlanmış taşıma, güvenli park dönüşü kanıtı sayılmaz. Nav2 composition yalnız bu kayıttaki kontrollü karşılaştırmanın sonucuyla değerlendirilir. V1–V6 sunumu ve TF STALE algılaması bu çalışmada değiştirilmez.
+
+## Genel görünüm yerleşimi ve yer adlı görev seçici — 3 Aralık 2026
+
+Kullanıcıyla adım adım onaylanan tasarım. Durum: **IMPLEMENTED**, canlı demoda yeni config ile **HENÜZ TEST EDİLMEDİ** (çalışan demo etiketsiz eski katalogu sunar; etiketler yeniden başlatmadan sonra görünür).
+
+- Üst çubuk kaldırıldı. Sağ kenarda 56 px gezinme şeridi var: logo, dört sekme simgesi, en altta görev girişi kilidi, son eşitleme saati ve bağlantı noktası. 900 px altında yatay üst çubuğa döner.
+- Genel görünüm iki sütundur: solda depo, sağda yaklaşık %20 panel. Panel; gösterge simgeleri, batarya halkalı robot kutucukları (tıklayınca açılıp kapanan ayrıntı kartı), istasyon doluluğu, aktif görevler ve son sonuçlardan oluşur. Veriler yalnız mevcut snapshot alanlarından türetilir; geçmiş grafik veya arayüzde sabitlenmiş eşik yoktur. Son sonuçlar backend sırasını izler; snapshot'ta bitiş zamanı olmadığından zaman sıralaması değildir.
+- Transfer noktası adı yeri anlatır, rolü anlatmaz. `warehouse.transfer_points[].label` ([alan dokümanı](../configuration-c1.md)) operatöre gösterilen kısa addır: raflar `A1`–`E2`, mal kabul `M1`–`M2`, paketleme `P1`–`P2`, sevkiyat `S1`–`S3`, kalite `K1`. `id` görev API anahtarı olarak değişmez. İzinli işlem `roles` alanından gelir.
+- Seçici bölgelere göre gruplanmış düğmelerdir. Alma adımında yalnız alma, bırakma adımında yalnız bırakma kabul eden noktalar etkindir. Tarayıcının yerel açılır listesi seçenek üzerinde gezinme olayı vermediği için düğme kullanılır.
+- Depo görünümünde her transfer noktasının kısa adı kendi karesinde yazar. Üzerine gelinen nokta mor atımla yanıp söner; seçilen alma mavi, bırakma turuncu kalır. `prefers-reduced-motion` açıkken atım sabit çerçeveye döner.
+- Alma ile bırakma (veya üzerine gelinen bırakma adayı) arasında kesikli mor yay çizilir. Bu yay **planlanmış Nav2 rotası değildir**; atama öncesinde rota sorgulama API'si yoktur. Görev atandıktan sonra sahnede gözlemlenen gerçek Nav2 planı ayrıca görünür.

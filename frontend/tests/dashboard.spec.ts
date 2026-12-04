@@ -372,7 +372,8 @@ test("keeps product and TF validity separate, clears the observed plan at an epo
   tf.status(valid.robot_id, "STALE");
   tf.poses();
   await expect(state).toHaveText("STALE");
-  await expect(page.locator('.scene-label[data-robot-id="robot_alpha"]')).toHaveText("robot_alphaSTALE");
+  await expect(page.locator('.scene-label[data-robot-id="robot_alpha"]')).toHaveText("robot_alpha");
+  await expect(page.locator('.scene-label[data-robot-id="robot_alpha"] .scene-label-dot')).toHaveAttribute("data-status", "STALE");
   await expect(details.getByTestId("plan-status")).toHaveText("Bayat / Gizli");
   tf.sample(invalid.robot_id, 2, -1, 1_400_000_000);
   await expect(page.locator(".scene-indicator")).toHaveText("WAITING FOR TF");
@@ -568,7 +569,8 @@ test("keeps close robots aligned to TF roots at multiple camera distances", asyn
       expect(await marker.evaluate(e => parseFloat(e.style.getPropertyValue("--heading")))).toBeCloseTo(heading, 5);
     }
     const label = selected === valid.robot_id ? alpha : beta;
-    await expect(label).toHaveText(`${selected}LIVE`);
+    await expect(label).toHaveText(selected);
+    await expect(label.locator(".scene-label-dot")).toHaveAttribute("data-status", "LIVE");
     const other = selected === valid.robot_id ? beta : alpha;
     await expect(other).toBeVisible();
     await expect(other).not.toHaveClass(/selected/);

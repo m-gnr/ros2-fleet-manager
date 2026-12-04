@@ -574,16 +574,17 @@ td small.review { color: var(--fg-805615); }
 .scene-label {
   position: absolute; top: 0; left: 0; visibility: hidden; display: flex; align-items: center; gap: 4px;
   max-width: 164px; padding: 0 5px; border: 1px solid var(--bg-b7c9cd); border-left: 2px solid currentColor;
-  border-radius: 4px; background: var(--bg-ffffff);
-  font-size: 12px; font-weight: 750; line-height: 16px; white-space: nowrap; z-index: 2;
+  border-radius: 4px; background: color-mix(in srgb, var(--bg-f7faf9) 93%, transparent);
+  font-size: 11px; font-weight: 750; line-height: 16px; white-space: nowrap; z-index: 2;
 }
-.scene-label:not(.selected).live { font-size: 11px; background: color-mix(in srgb, var(--bg-f7faf9) 93%, transparent); }
 .scene-label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .scene-label i, .scene-indicator i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
 .scene-indicator i { margin-right: 5px; }
-.scene-label.selected { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; z-index: 3; }
-.scene-label small { color: var(--fg-365955); font-size: inherit; }
-.scene-label.stale small, .scene-label.frame_error small, .scene-label.no_data small { color: var(--fg-805615); }
+.scene-label.selected { border-color: currentColor; background: var(--bg-ffffff); z-index: 3; }
+/* Status is a dot; the full status text lives in the label's title. */
+.scene-label-dot { background: var(--fg-805615); }
+.scene-label-dot[data-status="LIVE"] { background: var(--bg-087e6c); }
+.scene-label-dot[data-status="NO_DATA"] { background: var(--fg-536870); }
 .scene-park-label {
   position: absolute; top: 0; left: 0; visibility: hidden; padding: 1px 4px;
   border: 1px solid var(--bg-c7d2d6); border-radius: 3px; background: color-mix(in srgb, var(--bg-eef3f4) 91%, transparent);

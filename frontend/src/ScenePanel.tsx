@@ -168,7 +168,7 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
               else labels.delete(id);
             }} className={`scene-label ${status.toLowerCase()} ${isSelected ? "selected" : ""}`}
               style={{ color: robotIdentityColor(id) }}>
-              <span>{id}</span>{(isSelected || status !== "LIVE") && <small>{status}</small>}
+              <span>{id}</span><i className="scene-label-dot" data-status={status} aria-label={status} role="img" />
             </span>
           </Fragment>;
         })}

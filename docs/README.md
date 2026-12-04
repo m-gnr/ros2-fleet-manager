@@ -115,7 +115,7 @@ Kaynak önceliği bu dizinle değiştirilmez. Nihai belgenin açık çelişki ç
 - [C5 Aşama 1.7C depo sunumu ve operasyon alanları](validation/c5/c5-stage1-7c-validation-2026-11-07.md) · [Ölçüm ve doğrulama komutları](validation/c5/c5-stage1-7c-commands-2026-11-07.md)
 - [C5 Aşama 1.7B hazır depo entegrasyonu](validation/c5/c5-stage1-7b-validation-2026-11-07.md) · [Ölçüm ve doğrulama komutları](validation/c5/c5-stage1-7b-commands-2026-11-07.md)
 
-- [Proje girişi](../README.md): mevcut depo durumu ve C1–C5 sırası.
+- [Proje girişi](../README.md) (İngilizce) ve [Türkçe README](../README.tr.md): amaç, mimari, katman iletişimi, algoritmalar, ekran görüntüleri ve durum. Görseller [assets/screenshots](../assets/screenshots/) altındadır.
 - [Compose kılavuzu](../docker/compose/README.md): test katmanları ve güncel yollar.
 - [Organizasyon doğrulaması](organization-validation-2026-10-24.md): taşıma kapsamı, kontroller ve sınırlar.
 - [C1 Konfigürasyon Altyapısı](configuration-c1.md): `fleet.yaml` yapısı, birimler, Pydantic doğrulayıcı ve şema kuralları.
@@ -148,7 +148,7 @@ C1 aşamasında `config/fleet.yaml`, şeması ve Pydantic doğrulayıcısı olu�
 
 - [B4 hazırlık denetimi](project-architecture-readiness-review-2026-10-23.md): nihai kararlar öncesindeki değerlendirme; sonradan kapanan kararlar yeniden açılmaz.
 - [Docker yerleşimi taslağı](docker-placement-decision.md): dar kapsamlı tarihsel taslak; sonradan üç servis onay kaydına dönüştürülmez.
-- [Eski mimari özeti](architecture/architecture.md) ve [önceki README](archive/readme-v2.x.md): güncel kaynaklarla çelişen hükümleri uygulanmaz.
+- [Eski mimari özeti](architecture/architecture.md) ve [önceki README](archive/readme-v2.x.md) ve [iki dilli README öncesi kök README](archive/readme-2026-12-04-pre-bilingual.md): güncel kaynaklarla çelişen hükümleri uygulanmaz.
 - [Tasarım PDF'leri](design): yalnız güncel kararlarla çelişmeyen ayrıntılar için tarihsel kaynak.
 - [Kişisel notlar](hand_notes_1.pdf): değiştirilmeden korunur.
 

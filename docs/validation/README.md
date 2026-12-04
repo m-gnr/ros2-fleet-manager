@@ -1,5 +1,6 @@
 # Doğrulama kayıtları
 
+- [README ekran görüntüsü koşusu](c5/readme-screenshots-2026-12-04.md). Canlı üç robot demosu, 8/8 görev tamamlandı; host seçkisinde 2 mevcut test başarısız.
 - [C5 Kurulum sekmesi](c5/setup-tab-2026-12-04.md). Yalnız tarayıcıda çalışan sahte robot ve harita taslakları; fixture tarayıcı testi, canlı denenmedi.
 - [C5 İngilizce dil desteği](c5/english-language-2026-12-04.md). Fixture ile tarayıcı testleri; canlı denenmedi.
 - [C5 Ayarlar sekmesi](c5/settings-tab-2026-12-04.md). Fixture ile tarayıcı testi; canlı denenmedi. İngilizce sonradan eklendi (üstteki kayıt).

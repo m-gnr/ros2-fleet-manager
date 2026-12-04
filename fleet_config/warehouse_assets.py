@@ -138,6 +138,8 @@ def configure_escape(params, config, robot, out, radius, radii, hulls):
     physical_topics = [r.namespace + "/physical_pose" for r in config.robots]
     physical_radii = [radii[r.id] for r in config.robots]
     self_index = next(i for i, r in enumerate(config.robots) if r.id == robot.id)
+    # Stagger replans while keeping the wait bounded for larger fleet profiles.
+    tree.find(".//Wait").set("wait_duration", str(3 + self_index % 3))
     physical_hulls = [";".join(map(str, hulls[r.id])) for r in config.robots]
     controller = params["controller_server"]["ros__parameters"]
     controller["controller_plugins"].append("FleetClearance")

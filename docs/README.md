@@ -18,11 +18,15 @@ Kaynak önceliği bu dizinle değiştirilmez. Nihai belgenin açık çelişki ç
 
 ## Geliştirme
 
+- [C5 geçici sıkışmada bekleme ve yeniden planlama](validation/c5/traffic-recovery-2026-11-26.md).
+
 - [C5 253 costmap bandından kontrollü çıkış](validation/c5/followpath-clearance-2026-11-26.md).
 
 - [C5 Beta–Gamma kaçış karşılaşması](validation/c5/followpath-escape-peer-encounter-2026-11-26.md) · [Komutlar](validation/c5/followpath-escape-peer-encounter-commands-2026-11-26.md).
 
 - [C5 FollowPath kaçışı ve yeniden planlama](validation/c5/followpath-escape-2026-11-26.md) · [Komutlar](validation/c5/followpath-escape-commands-2026-11-26.md).
+
+- [C5 yüksüz alım trafik tanısı](validation/c5/pickup-traffic-wait-2026-11-26.md) · [Komutlar](validation/c5/pickup-traffic-wait-commands-2026-11-26.md). Gerçek denetleyici rotası, dış/iç hedef kimlikleri ve peer costmap kayıtları. Koordineli bekleme için canlı kabul açık.
 
 - [C5-T3C-2A kontrollü hareket öncesi hazırlık](validation/c5/c5-t3c2a-preparation-2026-11-25.md) · [Komutlar](validation/c5/c5-t3c2a-preparation-commands-2026-11-25.md): salt okunur envanter ve regresyonlar PASS; 2B hareketli geçiş BLOCKED, StopEnvelope UNBOUNDED. Hareket veya yeni Gazebo koşusu yok.
 

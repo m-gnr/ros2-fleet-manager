@@ -81,6 +81,30 @@ public:
   Status on_cancelled() override {return Status::FAILURE;}
 };
 
+class FleetWaitForRoute : public BT::ConditionNode
+{
+public:
+  FleetWaitForRoute(const std::string & name, const BT::NodeConfiguration & conf)
+  : BT::ConditionNode(name, conf),
+    node_(conf.blackboard->get<rclcpp::Node::SharedPtr>("node")) {}
+
+  static BT::PortsList providedPorts() {return {BT::InputPort<std::string>("aborted")};}
+
+  Status tick() override
+  {
+    const auto aborted = getInput<std::string>("aborted");
+    if (!aborted || aborted.value().empty() || aborted.value() == "none") {
+      return Status::FAILURE;
+    }
+    RCLCPP_INFO(node_->get_logger(), "FLEET_TRAFFIC_WAIT aborted_follow=%s sim_ns=%lld",
+      aborted.value().c_str(), static_cast<long long>(node_->now().nanoseconds()));
+    return Status::SUCCESS;
+  }
+
+private:
+  rclcpp::Node::SharedPtr node_;
+};
+
 // All warehouse navigators run in one simulation container. A dirty file keeps
 // the session closed if a process dies or an escape goal has no terminal result.
 class EscapeLease
@@ -762,5 +786,6 @@ private:
 BT_REGISTER_NODES(factory)
 {
   factory.registerNodeType<fleet_nav2_escape::FleetFollowPath>("FleetFollowPath");
+  factory.registerNodeType<fleet_nav2_escape::FleetWaitForRoute>("FleetWaitForRoute");
   factory.registerNodeType<fleet_nav2_escape::FleetEscape>("FleetEscape");
 }

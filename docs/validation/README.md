@@ -8,6 +8,7 @@
 - [C5 İstasyonlar sekmesi](c5/stations-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
 - [C5 Robotlar sekmesi](c5/robots-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
 - [C5 Görevler sekmesi](c5/tasks-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
+- [C5 geçici sıkışmada bekleme ve yeniden planlama](c5/traffic-recovery-2026-11-26.md).
 
 - [C5 253 costmap bandından kontrollü çıkış](c5/followpath-clearance-2026-11-26.md).
 
@@ -39,6 +40,7 @@
 
 - [C5-T1 deneysel çalışmaların korunması](c5/c5-t1-checkpoint-2026-11-18.md): yeni bağımsız testler ve varsayılan launcher izolasyonu; deneysel checkpoint, hareket güvenliği kabulü değildir.
 
+- [C5 yüksüz alım trafik tanısı](c5/pickup-traffic-wait-2026-11-26.md) · [Komutlar](c5/pickup-traffic-wait-commands-2026-11-26.md). Normal GUI ve salt okunur Nav2 tanısı, canlı koordineli bekleme kabulü açık.
 - [C5 trafik entegrasyonu bağımlılık aşamaları](c5/traffic-integration-2026-11-18.md) · [Komut eki](c5/traffic-integration-commands-2026-11-18.md): native sıfır yetkilendirme ve gerçek durağan child/Path testleri geçti; gerçek hareket zinciri tamamlanmadı, tam kabul yok.
 
 - [C5 robotlar arası farkındalık](c5/peer-awareness-2026-11-18.md) · [Komutlar](c5/peer-awareness-commands-2026-11-18.md): baseline park teması yeniden üretildi; deneysel adayda üç taşıma/park ve ayrı üçlü şarj yaklaşması temassız geçti. Trafik koordinasyonu ve hareketli kesinti kabulü açık, ürün varsayılanında kapalı.

@@ -19,7 +19,7 @@ def test_demo_escape_tree_shares_one_lease_and_replans_original_goal(tmp_path):
     out = tmp_path / "demo"
     cfg = generate(PROFILE, out, peer_awareness=True, warehouse_escape=True)
     world = ET.parse(out / "warehouse.sdf")
-    for robot in cfg.robots:
+    for index, robot in enumerate(cfg.robots):
         params = yaml.safe_load((out / f"nav2-{robot.id}.yaml").read_text())
         nav = params["bt_navigator"]["ros__parameters"]
         assert "fleet_escape_bt_nodes" in nav["plugin_lib_names"]
@@ -29,7 +29,15 @@ def test_demo_escape_tree_shares_one_lease_and_replans_original_goal(tmp_path):
         planner = recovery.find(".//ComputePathToPose")
         assert planner.get("goal") == "{goal}"
         assert int(planner.get("server_timeout")) > nav["default_server_timeout"]
-        assert recovery.find(".//FleetFollowPath").get("aborted") == "{aborted_follow}"
+        local_recovery = recovery.find("Sequence/RecoveryNode[@name='WaitAndReplan']")
+        assert local_recovery.get("number_of_retries") == "2"
+        follow = local_recovery.find("PipelineSequence/FleetFollowPath")
+        wait_sequence = local_recovery.find("Sequence[@name='WaitAfterFollowPathAbort']")
+        guard, wait = wait_sequence
+        assert guard.tag == "FleetWaitForRoute"
+        assert guard.get("aborted") == follow.get("aborted") == "{aborted_follow}"
+        assert wait.tag == "Wait"
+        assert int(wait.get("wait_duration")) == 3 + index % 3
         escape = recovery.find("FleetEscape")
         assert float(escape.get("radius")) == cfg.fleet.nav2_escape_radius_m
         assert escape.get("base_frame") == f"{robot.id}/base_link"

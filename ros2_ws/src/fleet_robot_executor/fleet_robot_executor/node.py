@@ -769,7 +769,16 @@ class RobotExecutorNode(Node):
             self.get_logger().warn(f"Nav2 goal rejected after retries by '{self.nav2_action_name}' for goal {goal_uuid}")
             return False, self._navigation_failed(goal_uuid)
 
-        self.get_logger().info(f"Nav2 goal accepted by '{self.nav2_action_name}' for goal {goal_uuid}. Awaiting completion...")
+        self.get_logger().info("NAV2_GOAL_ACCEPTED " + json.dumps({
+            "robot_id": self.robot_id,
+            "publisher_session_id": str(self.safety.session_id),
+            "task_id": goal_handle.request.task_id,
+            "assignment_epoch": goal_handle.request.assignment_epoch,
+            "execute_task_uuid": goal_uuid,
+            "navigate_to_pose_uuid": self._uuid_to_str(nav2_goal_handle.goal_id.uuid),
+            "phase": int(phase),
+            "sim_ns": self.get_clock().now().nanoseconds,
+        }))
         self._active_nav2_goal_handle = nav2_goal_handle
         result_future = nav2_goal_handle.get_result_async()
         while not result_future.done():

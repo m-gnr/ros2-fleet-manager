@@ -354,7 +354,7 @@ Tests that need ROS 2, Gazebo or a running panel are skipped on a plain host. A 
 
 ## Tests and validation
 
-Each stage has dated reports with commands, raw evidence and limits in [docs/validation](docs/validation/README.md). Some highlights:
+Current and final records, with commands and limits, are in [docs/validation](docs/validation/README.md). Earlier stage reports and raw evidence (C1–C4.4, DDS, simulation stages, intermediate C5 and experimental traffic runs) are kept unchanged in the [archive](docs/archive/validation/README.md). Some highlights:
 
 - **C4.5** combined real Wh-based assignment, a battery telemetry outage, two robots handing over one dock, and real HIGH preemption after charging ([report](docs/validation/c4/c4-5-validation-2026-11-06.md)).
 - **FollowPath escape:** in a live Beta–Gamma encounter, Gamma moved 0.271 m away, replanned and finished the same loaded task with zero Gazebo contacts ([report](docs/validation/c5/followpath-clearance-2026-11-26.md)).
@@ -380,7 +380,7 @@ These results are historical, and some failed runs are kept on purpose: the AMCL
 
 - [Documentation map](docs/README.md) · [Project context](docs/project-context.md) · [Agent rules](AGENTS.md)
 - [Final architecture decisions (PDF)](docs/ROS2_Fleet_Manager_Nihai_Mimari_Kararlar_2026-10-23.pdf) · [Decision records](docs/decisions/README.md) · [Technical designs](docs/design/README.md)
-- [Diagram catalogue](docs/diagrams/README.md) · [Validation reports](docs/validation/README.md)
+- [Diagram catalogue](docs/diagrams/README.md) · [Validation reports](docs/validation/README.md) · [Archived reports](docs/archive/validation/README.md)
 
 Project documentation is mostly in Turkish. This README and [README.tr.md](README.tr.md) give the same overview in English and Turkish.
 

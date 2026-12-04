@@ -11,7 +11,7 @@
 - [AGENTS.md](../../AGENTS.md) ve [proje bağlamı](../project-context.md): çalışma kuralları, kaynak önceliği ve kişisel notların korunması.
 - [Nihai mimari PDF](../ROS2_Fleet_Manager_Nihai_Mimari_Kararlar_2026-10-23.pdf), DOC-ARCH-2026-10-23-FINAL v1.0, bölüm 3–8 ve 11: üç servisli hedef mimari, durum otoritesi, tek düzenlenebilir `config/fleet.yaml` kaynağı, Wh enerji modeli, güvenli preemption ve IDL arayüzleri.
 - [C2 kararları](c2-executor-decisions-2026-10-24.md), [C3 kararları](c3-fleet-manager-decisions-2026-10-24.md), [C3.2 SQLite Outbox sözleşmesi](../design/c3-2-sqlite-outbox.md), [C3.3 entegrasyon kararları](c3-3-integration-decisions-2026-10-24.md), [C3.3.1 Executor güvenliği kararları](c3-3-1-executor-safety-decisions-2026-10-24.md) ve [C3.3.2 ROS 2 adaptör kararları](c3-3-2-ros2-adapter-decisions-2026-10-24.md).
-- İncelenen depo tabanı `76d8fef` commit'idir. C1 konfigürasyon altyapısı, C2 Robot Executor durum makinesi/canlı simülasyonu (C2.3: 7/7 senaryo), C3.1 saf Python domain çekirdeği, C3.2 Outbox katmanı ve C3.3.2 ROS 2 adaptörleri mevcuttur ve [C3.3.2 doğrulama raporu](../validation/c3/c3-3-2-validation-2026-10-24.md) ile belgelenmiştir.
+- İncelenen depo tabanı `76d8fef` commit'idir. C1 konfigürasyon altyapısı, C2 Robot Executor durum makinesi/canlı simülasyonu (C2.3: 7/7 senaryo), C3.1 saf Python domain çekirdeği, C3.2 Outbox katmanı ve C3.3.2 ROS 2 adaptörleri mevcuttur ve [C3.3.2 doğrulama raporu](../archive/validation/c3/c3-3-2-validation-2026-10-24.md) ile belgelenmiştir.
 
 Bu karar kaydı, iki robotlu uçtan uca canlı entegrasyon (C3.3.3) öncesinde netleştirilen kullanıcı kararlarını, teknik sözleşmeleri ve güvenlik sınırlarını resmileştirir.
 

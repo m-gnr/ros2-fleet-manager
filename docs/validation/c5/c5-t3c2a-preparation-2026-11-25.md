@@ -9,9 +9,9 @@ StopEnvelope **UNBOUNDED**; yeni ölçülmüş fren sınırı yoktur.
 
 [Komutlar ve doğrulama](c5-t3c2a-preparation-commands-2026-11-25.md) ·
 [Salt okunur araç](../../../docker/experiments/c5-t3c2a/README.md) ·
-[Önceki 14/14 kabul](c5-t3c1b-last-two-2026-11-25.md) ·
-[T3C-0 mimari sınırlar](c5-t3c0-stop-architecture-2026-11-19.md) ·
-[Özgün frenleme planı](c5-t3c-braking-plan-2026-11-18.md).
+[Önceki 14/14 kabul](../../archive/validation/c5/c5-t3c1b-last-two-2026-11-25.md) ·
+[T3C-0 mimari sınırlar](../../archive/validation/c5/c5-t3c0-stop-architecture-2026-11-19.md) ·
+[Özgün frenleme planı](../../archive/validation/c5/c5-t3c-braking-plan-2026-11-18.md).
 
 ## 1. Doğrulanan gerçek kontrol zinciri
 
@@ -125,7 +125,7 @@ ilk PASS çıktısı final hazırlık kanıtı sayılmaz. Yeni yan dosyalar koru
 Ayırma glob'u 36 sıkıştırılmış eski artefaktı da geçici olarak seçti; tümü
 korunan bytes'tan özgün yerine geri alındı, 1.825 eski arşiv hash'i doğrulandı.
 Düzeltmeli immutable okuma yeni yan dosya oluşturmadı. Bu hata ve düzeltme
-[ham kayıt/koruma kanıtında](c5-t3c2a-preparation-2026-11-25/manifest.json) açıktır.
+[ham kayıt/koruma kanıtında](../../archive/validation/c5/c5-t3c2a-preparation-2026-11-25/manifest.json) açıktır.
 
 ## 4. Geçiş kapıları
 

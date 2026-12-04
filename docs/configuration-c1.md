@@ -69,9 +69,9 @@ Fleet Manager başlarken builder, zorunlu `emergency_soc_percent` ve `safety_mar
 
 Scheduler son kabul edilen `RobotStatus` SoC'sini, robotun kendi batarya kapasitesini ve Wh/m katsayısını kullanır. Nav2'nin pickup, taşıma ve şarja kaçış mesafelerine ait enerjiye güvenlik marjı bir kez eklenir. Rezerv, kalan enerjiden düşülür.
 
-C4.1 Battery Simulator mevcut modeli doğrudan yükler. Senaryo başlangıcındaki enerji `usable_capacity_wh` değeridir. Bu aşama için YAML şeması değişmedi. Tüketim hesabı ve ROS yayını [C4.1 raporunda](validation/c4/c4-1-validation-2026-11-06.md) açıklanır.
+C4.1 Battery Simulator mevcut modeli doğrudan yükler. Senaryo başlangıcındaki enerji `usable_capacity_wh` değeridir. Bu aşama için YAML şeması değişmedi. Tüketim hesabı ve ROS yayını [C4.1 raporunda](archive/validation/c4/c4-1-validation-2026-11-06.md) açıklanır.
 
-C4.4 mevcut `charge_power_w`, `tolerance_radius`, düşük SoC ve %80 hedef alanlarını kullanır. Şarj girişi yalnız fiziksel temas ve kaynak sahipliği doğrulandığında simülasyon süresinden hesaplanır. [C4.4 fiziksel şarj sözleşmesi](validation/c4/c4-4-validation-2026-11-06.md)
+C4.4 mevcut `charge_power_w`, `tolerance_radius`, düşük SoC ve %80 hedef alanlarını kullanır. Şarj girişi yalnız fiziksel temas ve kaynak sahipliği doğrulandığında simülasyon süresinden hesaplanır. [C4.4 fiziksel şarj sözleşmesi](archive/validation/c4/c4-4-validation-2026-11-06.md)
 
 ## 3. Doğrulama Seviyeleri ve Kuralları
 
@@ -98,9 +98,9 @@ C4.4 mevcut `charge_power_w`, `tolerance_radius`, düşük SoC ve %80 hedef alan
 
 Şarj ve park merkezleri ile yaklaşma yönü, aynı profilin kök `stations` pozlarından gelir. `warehouse.transfer_points` yer işareti ve görev ucu kataloğudur. Etkin görev kendi snapshot pozunu taşır. `--fleet` ile bu profil açıldığında salt okunur `GET /api/warehouse-layout`, çalışan kaynak snapshot’ı profille eşleştiği sürece geometriyi sunar. İstasyon düzenlemesi için ilgili profili yeniden yükleyen kontrollü süreç başlangıcı gerekir. 20 × 12 m profili `width` ve `depth` ile açılır. W/E/S/N değerleri merkezden türeyen sınırları, bunlara eklenen sayılar metre cinsinden ofsetleri gösterir. Örneğin `E-4.75` doğu kenarından 4,75 m içeridir. Sayısal koordinatlar merkez çerçevesinde kalır. Rafların ölçüsü korunur. Geçitleri kapatan veya ızgara hizasını bozan ölçüler doğrulamada reddedilir.
 
-`fleet.map_path: warehouse:generated` kullanan profil için `scripts/generate_warehouse_grid.py` aynı çözülmüş veriden SDF, PGM, harita YAML’i ve iki Nav2 parametre dosyası üretir. Nav2 harita sunucusu ve yerel/küresel costmap statik katmanları üretilen haritayı kullanır. Tarayıcı da API’nin aynı çözülmüş duvar ve raf ayak izlerini kullanır. [Üretim ve canlı doğrulama](validation/c5/warehouse-grid-20x12-validation-2026-11-08.md)
+`fleet.map_path: warehouse:generated` kullanan profil için `scripts/generate_warehouse_grid.py` aynı çözülmüş veriden SDF, PGM, harita YAML’i ve iki Nav2 parametre dosyası üretir. Nav2 harita sunucusu ve yerel/küresel costmap statik katmanları üretilen haritayı kullanır. Tarayıcı da API’nin aynı çözülmüş duvar ve raf ayak izlerini kullanır. [Üretim ve canlı doğrulama](archive/validation/c5/warehouse-grid-20x12-validation-2026-11-08.md)
 
-Bölgeye eklenen isteğe bağlı `callout` noktası map çerçevesinde etiketin tercih edilen yeridir. Nokta ızgarada, tüm bölge ve raf ayak izlerinin dışında olmalıdır. Şarj yaklaşma uzunluğu fiziksel pedin ön yüzünden ölçülür. [Açıklık denetimi](validation/c5/warehouse-grid-clearance-2026-11-08.md)
+Bölgeye eklenen isteğe bağlı `callout` noktası map çerçevesinde etiketin tercih edilen yeridir. Nokta ızgarada, tüm bölge ve raf ayak izlerinin dışında olmalıdır. Şarj yaklaşma uzunluğu fiziksel pedin ön yüzünden ölçülür. [Açıklık denetimi](archive/validation/c5/warehouse-grid-clearance-2026-11-08.md)
 
 ## Dağıtılmış operasyon profili
 
@@ -123,4 +123,4 @@ Doğrulayıcı ve SDF/PGM üreticisi aynı raster fonksiyonunu kullanır. Yakla�
 
 ## Fiziksel model doğrulama sınırı
 
-11 Kasım C5 Aşama 1.2’de gerçek Fortress collision modeli, etkin diff-drive açıklığı ve Nav2 güvenli yarıçapı ayrıca ölçüldü. Filo batarya model adının veya nominal Burger görselinin fiziksel geometri kanıtı olmadığı; kalan pickup/lokalizasyon ve paralel görev regresyonu [raporda](validation/c5/c5-stage1-2-physical-localization-2026-11-11.md) açıklanır. Bu çalışma C1 şemasına yeni alan veya config Apply onayı eklemez.
+11 Kasım C5 Aşama 1.2’de gerçek Fortress collision modeli, etkin diff-drive açıklığı ve Nav2 güvenli yarıçapı ayrıca ölçüldü. Filo batarya model adının veya nominal Burger görselinin fiziksel geometri kanıtı olmadığı; kalan pickup/lokalizasyon ve paralel görev regresyonu [raporda](archive/validation/c5/c5-stage1-2-physical-localization-2026-11-11.md) açıklanır. Bu çalışma C1 şemasına yeni alan veya config Apply onayı eklemez.

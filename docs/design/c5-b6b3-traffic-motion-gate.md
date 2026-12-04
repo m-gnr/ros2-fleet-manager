@@ -2,7 +2,7 @@
 
 ## 19 Kasım C5-T3C-1A eki — ayrı native işçi ve son sıfır veto
 
-[Uygulama, testler ve sınırlar](../validation/c5/c5-t3c1a-native-worker-2026-11-19.md).
+[Uygulama, testler ve sınırlar](../archive/validation/c5/c5-t3c1a-native-worker-2026-11-19.md).
 Mevcut B6B.7 doğrulayıcısı ayrı süreçte, aynı DiffDrive'ın açık deney build'inde
 tek joint yazıcısı nonblocking yerel kayıtla bağlıdır. İşçi kaybında fizik
 ilerlerken sıfır seçim ve kalıcı kapalı kilit doğrulandı. ACK native doğrulama
@@ -97,19 +97,19 @@ Gazebo sürecini/fiziği dondurur; dış stale tespiti ve resume timeout'u harek
 fren kabulü değildir. Sağlık çıktısını nonzero izin zincirine bağlayan kalifiye
 producer, OS/anahtar izolasyonu ve bağımsız fail-safe hâlâ açık bağımlılıktır.
 
-[T3B doğrulama](../validation/c5/c5-t3b-health-stop-2026-11-18.md) ·
-[T3C önkoşul/test planı](../validation/c5/c5-t3c-braking-plan-2026-11-18.md) ·
+[T3B doğrulama](../archive/validation/c5/c5-t3b-health-stop-2026-11-18.md) ·
+[T3C önkoşul/test planı](../archive/validation/c5/c5-t3c-braking-plan-2026-11-18.md) ·
 [Mermaid](../diagrams/src/traffic-health-stop.mmd) · [SVG](../diagrams/svg/traffic-health-stop.svg).
 
 ## Korunan B6B.3 tarihsel kapsam
 
 15 Kasım 2026 · `main`. **IMPLEMENTED / DOĞRULANDI:** yalnız saf Python, fake üretici/actuator, immutable yerel uygulama ve hedefli protokol/SQLite testleri. **PARTIAL:** gerçek topoloji kaynaklardan çıkarıldı; canlı topic graph ölçülmedi. **PLANNED / UNVERIFIED:** ROS hız interlock'u, kalifiye sensör/duruş tüpü, bağımsız actuator fail-safe ve fiziksel duruş. Bu kayıt ürün hareket kabulü değildir.
 
-Dayanak: [B6A.1](../validation/c5/c5-b6a-1-warehouse-traffic-architecture-2026-11-15.md), [B6B.0](../validation/c5/c5-b6b0-followpath-spike-2026-11-15.md), [B6B.1](../validation/c5/c5-b6b1-traffic-core-2026-11-15.md), [B6B.2](c5-b6b2-traffic-permit-protocol.md), [B5G](../validation/c5/c5-b5g-headless-watchdog-2026-11-15.md), [B5H](c5-b5h-motion-envelope-review-2026-11-15.md). [Test kaydı](../validation/c5/c5-b6b3-motion-gate-2026-11-15.md) · [Mermaid](../diagrams/src/traffic-motion-gate.mmd) · [SVG](../diagrams/svg/traffic-motion-gate.svg).
+Dayanak: [B6A.1](../validation/c5/c5-b6a-1-warehouse-traffic-architecture-2026-11-15.md), [B6B.0](../validation/c5/c5-b6b0-followpath-spike-2026-11-15.md), [B6B.1](../archive/validation/c5/c5-b6b1-traffic-core-2026-11-15.md), [B6B.2](c5-b6b2-traffic-permit-protocol.md), [B5G](../validation/c5/c5-b5g-headless-watchdog-2026-11-15.md), [B5H](c5-b5h-motion-envelope-review-2026-11-15.md). [Test kaydı](../archive/validation/c5/c5-b6b3-motion-gate-2026-11-15.md) · [Mermaid](../diagrams/src/traffic-motion-gate.mmd) · [SVG](../diagrams/svg/traffic-motion-gate.svg).
 
 ## Gerçek hareket topolojisi ve bypass
 
-Kurulu `ros2-fleet-c5-validation:humble-fortress` image'ındaki Humble Nav2 1.1.20 `navigation_launch.py` bu görevde ağ kapalı container'dan okundu. [Tam kaynak, paket sürümü ve SHA-256](../validation/c5/c5-b6b3-motion-gate-2026-11-15/installed-navigation.txt); [depo satır envanteri](../validation/c5/c5-b6b3-motion-gate-2026-11-15/source-topology.txt). Bu, başlatılmış sistemin canlı publisher envanteri değildir.
+Kurulu `ros2-fleet-c5-validation:humble-fortress` image'ındaki Humble Nav2 1.1.20 `navigation_launch.py` bu görevde ağ kapalı container'dan okundu. [Tam kaynak, paket sürümü ve SHA-256](../archive/validation/c5/c5-b6b3-motion-gate-2026-11-15/installed-navigation.txt); [depo satır envanteri](../archive/validation/c5/c5-b6b3-motion-gate-2026-11-15/source-topology.txt). Bu, başlatılmış sistemin canlı publisher envanteri değildir.
 
 | Kaynak | Actuator'a mevcut yol | Güvenlik sınırı |
 |---|---|---|

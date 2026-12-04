@@ -1,9 +1,9 @@
 # C5-T3C-1B — Deneysel sağlık veto'su
 
 **Varsayılan kapalı, yalnız sıfır-komut.** Bağımsız canlı kabulün güncel sonucu
-[son iki engelin kaydında](../../../docs/validation/c5/c5-t3c1b-last-two-2026-11-25.md) tutulur.
+[son iki engelin kaydında](../../../docs/archive/validation/c5/c5-t3c1b-last-two-2026-11-25.md) tutulur.
 Ürün launcher'ı bu dizini veya yeni `SplitHealthProbe` adaptörünü yüklemez.
-[Doğrulama ve açık engeller](../../../docs/validation/c5/c5-t3c1b-health-veto-2026-11-24.md).
+[Doğrulama ve açık engeller](../../../docs/archive/validation/c5/c5-t3c1b-health-veto-2026-11-24.md).
 
 `CMakeLists.txt`, 1A'nın aynı native işçi, tek DiffDrive joint yazıcısı,
 Physics gözlemcisi ve recorder hedeflerini `C5_SPLIT_HEALTH_VETO` ile derler.
@@ -20,7 +20,7 @@ ObservationHealth taklidi yayınlanmaz. İmzası bozulmuş/yanlış bağlamlı s
 paketleri yalnız açık negatif fixture olarak üretilir.
 
 Güncel kaynak kontrolü, kullanılan overlay/native binary ve yeni DB/session
-ile izole çağrı için [çalıştırılmış komut eki](../../../docs/validation/c5/c5-t3c1b-health-veto-commands-2026-11-24.md)
+ile izole çağrı için [çalıştırılmış komut eki](../../../docs/archive/validation/c5/c5-t3c1b-health-veto-commands-2026-11-24.md)
 izlenir. `audit.py` gerçek COMMIT/Outbox/ACK, imzalı sağlık/readback, alınan IPC,
 fizik öncesi sıfır seçimi ve ayrı fizik sonrası gözlemi karşılaştırır.
 Offline denetim HMAC'i tekrar doğruladığını veya fiziksel APPLIED/stop

@@ -1,6 +1,6 @@
 # C5-T2 gerçek ürün child metadata deneyi
 
-**Deneysel, varsayılan kapalı.** [Rapor ve komutlar](../../../docs/validation/c5/c5-t2-product-child-2026-11-18.md)
+**Deneysel, varsayılan kapalı.** [Rapor ve komutlar](../../../docs/archive/validation/c5/c5-t2-product-child-2026-11-18.md)
 çalıştırılan kapsamı ve başarısız denemeleri açıklar.
 
 `world.py`, mevcut B6B.7 native sıfır dünyasını yeniden kullanır ve yalnız

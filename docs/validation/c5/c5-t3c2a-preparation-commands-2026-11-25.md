@@ -54,7 +54,7 @@ olmamasını ve nonempty WAL reddini denetler. `readonly-recovery.json` ayrınt�
 
 ## İlgili regresyonlar
 
-Host seçkisi önceki [487 testlik tam liste](c5-t3c1b-final-commands-2026-11-25.md)
+Host seçkisi önceki [487 testlik tam liste](../../archive/validation/c5/c5-t3c1b-final-commands-2026-11-25.md)
 + `tests/test_t3c2a_measurements.py` ile, aynı venv/PYTHONPATH ve
 `pytest -q -p no:cacheprovider` seçenekleriyle çalıştı: **500 PASS / 14.37 s**.
 
@@ -92,7 +92,7 @@ Kabul runtime-pin'indeki binary ve image hash'leri eşleşti. Önceki dört
 1B arşivindeki **6.635 raw dosyanın hash'i** doğrulandı. Tüm kendi Docker
 testleri bitti; başka worktree/proseslere müdahale edilmedi.
 
-Yeni ham çıktı arşivi [manifestlidir](c5-t3c2a-preparation-2026-11-25/manifest.json).
+Yeni ham çıktı arşivi [manifestlidir](../../archive/validation/c5/c5-t3c2a-preparation-2026-11-25/manifest.json).
 İlk paketleme denemesinde raw sidecar ile zaten `.gz` olan sidecar aynı
 hedef adına denk geldi; assertion ile durdu, veri ezilmedi. O script/log ve
 partial output hash'leri korundu; partial dizin

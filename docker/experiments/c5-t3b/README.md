@@ -37,6 +37,6 @@ veya restart sonrası otomatik açılma yoktur. Eski BLOCKED kayıt açılmaz.
 sıfır kalır. SIGSTOP ile native süreç/fiziğin donması bağımsız fren kanıtı
 değildir. Koşullu sentetik matematik testleri fiziksel ölçüm yerine geçmez.
 
-[Sonuçlar ve ham kanıt](../../../docs/validation/c5/c5-t3b-health-stop-2026-11-18.md)
-· [Çalıştırılmış komutlar](../../../docs/validation/c5/c5-t3b-health-stop-commands-2026-11-18.md)
-· [T3C önkoşul/test planı](../../../docs/validation/c5/c5-t3c-braking-plan-2026-11-18.md).
+[Sonuçlar ve ham kanıt](../../../docs/archive/validation/c5/c5-t3b-health-stop-2026-11-18.md)
+· [Çalıştırılmış komutlar](../../../docs/archive/validation/c5/c5-t3b-health-stop-commands-2026-11-18.md)
+· [T3C önkoşul/test planı](../../../docs/archive/validation/c5/c5-t3c-braking-plan-2026-11-18.md).

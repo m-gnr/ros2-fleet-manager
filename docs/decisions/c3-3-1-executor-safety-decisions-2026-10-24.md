@@ -8,7 +8,7 @@
 
 Karar kaynağı, kullanıcının 24 Ekim 2026 tarihli C3.3.1 için yedi maddelik açık onayıdır. [AGENTS.md](../../AGENTS.md), [proje bağlamı](../project-context.md), [nihai mimari PDF](../ROS2_Fleet_Manager_Nihai_Mimari_Kararlar_2026-10-23.pdf) (DOC-ARCH-2026-10-23-FINAL v1.0, bölüm 5–6 ve 11), [C2 kararları](c2-executor-decisions-2026-10-24.md), [C3 kararları](c3-fleet-manager-decisions-2026-10-24.md), [C3.2 sözleşmesi](../design/c3-2-sqlite-outbox.md) ve [C3.3 kararları](c3-3-integration-decisions-2026-10-24.md) incelenmiştir.
 
-İncelenen depo tabanı `7634d0f` commit'idir. C1–C3.2 uygulaması mevcuttur; `RobotStatus.msg` henüz kaynak sıra/oturum alanlarını içermez. C3.3 kaydındaki gerçek `completed_epoch` aktarımı ve Nav2 terminal iptal doğrulaması boşlukları bu belgeyle giderilmiş sayılmaz. Önceki [C3.2 test kanıtı](../validation/c3/c3-2-validation-2026-10-24.md) C3.3.1 doğrulaması değildir; ürün testleri bu çalışmada yeniden çalıştırılmamıştır.
+İncelenen depo tabanı `7634d0f` commit'idir. C1–C3.2 uygulaması mevcuttur; `RobotStatus.msg` henüz kaynak sıra/oturum alanlarını içermez. C3.3 kaydındaki gerçek `completed_epoch` aktarımı ve Nav2 terminal iptal doğrulaması boşlukları bu belgeyle giderilmiş sayılmaz. Önceki [C3.2 test kanıtı](../archive/validation/c3/c3-2-validation-2026-10-24.md) C3.3.1 doğrulaması değildir; ürün testleri bu çalışmada yeniden çalıştırılmamıştır.
 
 ## 2. Onaylanan kararlar
 

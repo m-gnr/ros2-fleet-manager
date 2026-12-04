@@ -10,10 +10,10 @@ Başlangıç commit'i `3424835c98161381ce7f871f9c4d20890c73d456`. C4.5 mevcut ü
 
 | Aşama | Başlangıç ve bitiş | Uygulama ve kanıt |
 |---|---|---|
-| C4.1 | `2cfc2f2` → `5630544` | Gazebo saati ve odometriyle tüketim. [Doğrulama](c4-1-validation-2026-11-06.md) |
-| C4.2 | `5630544` → `8eaba3b` | Bağımsız BatteryState, Executor güncelliği ve ölçülen Wh ile rota kararı. [Doğrulama](c4-2-validation-2026-11-06.md) |
-| C4.3 | `8eaba3b` → `8282982` | Şarj yaklaşımı, park, güvenli bekleme ve HIGH duruş kapısı. [Doğrulama ve kök neden](c4-3-validation-2026-11-06.md) |
-| C4.4 | `8282982` → `3424835` | Fiziksel temas, kısa süreli sahiplik, düşük SoC/FIFO şarj kuyruğu ve devir. [Doğrulama](c4-4-validation-2026-11-06.md) |
+| C4.1 | `2cfc2f2` → `5630544` | Gazebo saati ve odometriyle tüketim. [Doğrulama](../../archive/validation/c4/c4-1-validation-2026-11-06.md) |
+| C4.2 | `5630544` → `8eaba3b` | Bağımsız BatteryState, Executor güncelliği ve ölçülen Wh ile rota kararı. [Doğrulama](../../archive/validation/c4/c4-2-validation-2026-11-06.md) |
+| C4.3 | `8eaba3b` → `8282982` | Şarj yaklaşımı, park, güvenli bekleme ve HIGH duruş kapısı. [Doğrulama ve kök neden](../../archive/validation/c4/c4-3-validation-2026-11-06.md) |
+| C4.4 | `8282982` → `3424835` | Fiziksel temas, kısa süreli sahiplik, düşük SoC/FIFO şarj kuyruğu ve devir. [Doğrulama](../../archive/validation/c4/c4-4-validation-2026-11-06.md) |
 | C4.5 | `3424835` → bu raporu içeren commit | Enerji uygunluğu, kesinti, şarj devri ve şarj sonrası gerçek görevler. |
 
 ## Çalışan mimari ve ROS sözleşmesi
@@ -33,7 +33,7 @@ Başlangıç commit'i `3424835c98161381ce7f871f9c4d20890c73d456`. C4.5 mevcut ü
 | Yapılandırılmış `nav2_action_name` | `nav2_msgs/NavigateToPose` | Executor'ın robot bazlı fiziksel hareketi. |
 | `/<namespace>/clear_robot_error` | `fleet_interfaces/ClearRobotError` | Yüksüz, güvenli durmuş ve doğru epoch'taki robot için operatör kurtarması. |
 
-Fleet Manager mevcut rota ayaklarıyla taşıma ve güvenli şarja kaçış Wh'sini hesaplar. Kullanılabilir enerjiden acil rezerv düşülür ve marj bir kez uygulanır. Executor teslimat sonrasında yüksüzlüğü ve durumu yayımlar. Fleet Manager uygun istasyon ve hareket niyetini atomik kaydeder. Şarjda bağımsız Battery Simulator, doğrulanmış sahiplik, fiziksel temas, yarıçap ve duruşla ileri Gazebo zamanı üzerinden Wh artırır. Normal %80 devri veya dinamik göreve uygun çıkış sonrası dock, bağımsız fiziksel ayrılma kanıtı gelene kadar sahipli kalır. [Enerji sözleşmesi](../../configuration-c1.md) · [Şarj ve ayrılma](c4-4-validation-2026-11-06.md)
+Fleet Manager mevcut rota ayaklarıyla taşıma ve güvenli şarja kaçış Wh'sini hesaplar. Kullanılabilir enerjiden acil rezerv düşülür ve marj bir kez uygulanır. Executor teslimat sonrasında yüksüzlüğü ve durumu yayımlar. Fleet Manager uygun istasyon ve hareket niyetini atomik kaydeder. Şarjda bağımsız Battery Simulator, doğrulanmış sahiplik, fiziksel temas, yarıçap ve duruşla ileri Gazebo zamanı üzerinden Wh artırır. Normal %80 devri veya dinamik göreve uygun çıkış sonrası dock, bağımsız fiziksel ayrılma kanıtı gelene kadar sahipli kalır. [Enerji sözleşmesi](../../configuration-c1.md) · [Şarj ve ayrılma](../../archive/validation/c4/c4-4-validation-2026-11-06.md)
 
 ## Kabul profilleri
 

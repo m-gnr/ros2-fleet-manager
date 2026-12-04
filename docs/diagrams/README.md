@@ -1,16 +1,16 @@
 # Mimari ve algoritma diyagramları
 
-- [C5-T3C-1B gerçek sağlık ve son yazıcı](../validation/c5/c5-t3c1b-health-veto-2026-11-24.md): [Mermaid](src/traffic-native-health-veto.mmd) · [SVG](svg/traffic-native-health-veto.svg). Sağlık/IPC bağı PARTIAL; tam canlı kabul ve hareketli fren UNVERIFIED. Deneysel, varsayılan kapalı.
+- [C5-T3C-1B gerçek sağlık ve son yazıcı](../archive/validation/c5/c5-t3c1b-health-veto-2026-11-24.md): [Mermaid](src/traffic-native-health-veto.mmd) · [SVG](svg/traffic-native-health-veto.svg). Sağlık/IPC bağı PARTIAL; tam canlı kabul ve hareketli fren UNVERIFIED. Deneysel, varsayılan kapalı.
 
-- [C5-T3C-1A native işçi ayrımı](../validation/c5/c5-t3c1a-native-worker-2026-11-19.md): [Mermaid](src/traffic-native-worker.mmd) · [SVG](svg/traffic-native-worker.svg). Sıfır işçi/tek yazıcı IMPLEMENTED; tam sağlık veto ve fiziksel fren UNVERIFIED, varsayılan kapalı.
+- [C5-T3C-1A native işçi ayrımı](../archive/validation/c5/c5-t3c1a-native-worker-2026-11-19.md): [Mermaid](src/traffic-native-worker.mmd) · [SVG](svg/traffic-native-worker.svg). Sıfır işçi/tek yazıcı IMPLEMENTED; tam sağlık veto ve fiziksel fren UNVERIFIED, varsayılan kapalı.
 
-- [C5-T3B sağlık ve duruş altyapısı](../validation/c5/c5-t3b-health-stop-2026-11-18.md): [Mermaid](src/traffic-health-stop.mmd) · [SVG](svg/traffic-health-stop.svg). Gerçek gözlem/koşullu hesap IMPLEMENTED; fiziksel bounds, kaynak kimliği ve bağımsız fren UNVERIFIED.
+- [C5-T3B sağlık ve duruş altyapısı](../archive/validation/c5/c5-t3b-health-stop-2026-11-18.md): [Mermaid](src/traffic-health-stop.mmd) · [SVG](svg/traffic-health-stop.svg). Gerçek gözlem/koşullu hesap IMPLEMENTED; fiziksel bounds, kaynak kimliği ve bağımsız fren UNVERIFIED.
 
-- [C5-T3A gerçek permit → native sıfır doğrulaması](../validation/c5/c5-t3a-native-permit-2026-11-18.md): [Mermaid](src/traffic-live-permit-zero.mmd) · [SVG](svg/traffic-live-permit-zero.svg). Sıfır aktarım ve ayrı ACK IMPLEMENTED; hareketli duruş/release UNVERIFIED, varsayılan kapalı.
+- [C5-T3A gerçek permit → native sıfır doğrulaması](../archive/validation/c5/c5-t3a-native-permit-2026-11-18.md): [Mermaid](src/traffic-live-permit-zero.mmd) · [SVG](svg/traffic-live-permit-zero.svg). Sıfır aktarım ve ayrı ACK IMPLEMENTED; hareketli duruş/release UNVERIFIED, varsayılan kapalı.
 
-- [C5-T2 gerçek ürün child bağı — metadata IMPLEMENTED, hareket PARTIAL](../validation/c5/c5-t2-product-child-2026-11-18.md): [Mermaid](src/traffic-product-child.mmd) · [SVG](svg/traffic-product-child.svg). T1 diyagramı tarihsel component kapsamını korur; bu ek ürün üst goal bağını gösterir.
+- [C5-T2 gerçek ürün child bağı — metadata IMPLEMENTED, hareket PARTIAL](../archive/validation/c5/c5-t2-product-child-2026-11-18.md): [Mermaid](src/traffic-product-child.mmd) · [SVG](svg/traffic-product-child.svg). T1 diyagramı tarihsel component kapsamını korur; bu ek ürün üst goal bağını gösterir.
 
-- [C5 native sıfır actuator ve child/Path kaydı — PARTIAL](../validation/c5/traffic-integration-2026-11-18.md): [Mermaid](src/traffic-native-zero.mmd) · [SVG](svg/traffic-native-zero.svg). Hareketli trafik yetkisi/release bu diyagramda uygulanmış sayılmaz.
+- [C5 native sıfır actuator ve child/Path kaydı — PARTIAL](../archive/validation/c5/traffic-integration-2026-11-18.md): [Mermaid](src/traffic-native-zero.mmd) · [SVG](svg/traffic-native-zero.svg). Hareketli trafik yetkisi/release bu diyagramda uygulanmış sayılmaz.
 
 26 Ekim 2026 kaynak incelemesi. Bu katalog mevcut kararların görsel anlatımıdır; yeni mimari karar değildir. [İnceleme ve fark raporu](../validation/organization/organization-validation-2026-10-26.md) hedef ile kodun ayrıldığı yolları kaydeder.
 
@@ -62,9 +62,9 @@ Her akış için `.mmd` düzenlenebilir kaynak, `.svg` türetilmiş çıktıdır
 
 **Kaynak kod:** [builder.py](../../backend/fleet_manager/builder.py) · [README.md](../../docker/compose/README.md)
 
-**Test / kanıt:** [c3-3-3-validation-2026-10-24.md](../validation/c3/c3-3-3-validation-2026-10-24.md)
+**Test / kanıt:** [c3-3-3-validation-2026-10-24.md](../archive/validation/c3/c3-3-3-validation-2026-10-24.md)
 
-**Sınır / fark:** Kök üç servis Compose henüz planlanandır. C3.3.3 geçici test besleyicisini kullanır. Robot başına Battery Simulator, Executor ve Fleet Manager ürün akışı [C4.5 Fortress kabulünde](../validation/c4/c4-5-validation-2026-11-06.md) çalıştırıldı. C5 salt okunur 3D yüzü [iki robotlu Chrome kabulünde](../validation/c5/c5-stage1-5-validation-2026-11-06.md) bu akışı izler.
+**Sınır / fark:** Kök üç servis Compose henüz planlanandır. C3.3.3 geçici test besleyicisini kullanır. Robot başına Battery Simulator, Executor ve Fleet Manager ürün akışı [C4.5 Fortress kabulünde](../validation/c4/c4-5-validation-2026-11-06.md) çalıştırıldı. C5 salt okunur 3D yüzü [iki robotlu Chrome kabulünde](../archive/validation/c5/c5-stage1-5-validation-2026-11-06.md) bu akışı izler.
 
 ![Sistem ve Docker mimarisi](svg/system-architecture.svg)
 
@@ -304,9 +304,9 @@ flowchart TD
 
 **Kaynak kod:** [scheduler.py](../../backend/fleet_manager/domain/scheduler.py) · [event_loop.py](../../backend/fleet_manager/event_loop.py) · [node.py](../../ros2_ws/src/fleet_robot_executor/fleet_robot_executor/node.py) · [stop_detector.py](../../ros2_ws/src/fleet_robot_executor/fleet_robot_executor/stop_detector.py)
 
-**Test / kanıt:** [test_fleet_manager_domain.py](../../tests/test_fleet_manager_domain.py) · [test_executor_safety.py](../../tests/test_executor_safety.py) · [Görev 3 doğrulama kaydı](../validation/c3/c3-3-4-task-3-validation-2026-11-05.md)
+**Test / kanıt:** [test_fleet_manager_domain.py](../../tests/test_fleet_manager_domain.py) · [test_executor_safety.py](../../tests/test_executor_safety.py) · [Görev 3 doğrulama kaydı](../archive/validation/c3/c3-3-4-task-3-validation-2026-11-05.md)
 
-**Sınır / fark:** İptal reddi ve timeout kesilme sayacını artırmaz. %15 takas kullanılmaz. Park dönüşünü kesme ayrı lojistik kuralıdır. İki iptal yolu da Nav2 terminalinden sonra aynı odometri duruş penceresini kullanır. [C4.3 duruş doğrulaması](../validation/c4/c4-3-validation-2026-11-06.md#high-preemption-kök-neden-ve-düzeltme)
+**Sınır / fark:** İptal reddi ve timeout kesilme sayacını artırmaz. %15 takas kullanılmaz. Park dönüşünü kesme ayrı lojistik kuralıdır. İki iptal yolu da Nav2 terminalinden sonra aynı odometri duruş penceresini kullanır. [C4.3 duruş doğrulaması](../archive/validation/c4/c4-3-validation-2026-11-06.md#high-preemption-kök-neden-ve-düzeltme)
 
 ![Güvenli preemption ve N=2](svg/safe-preemption.svg)
 
@@ -593,9 +593,9 @@ flowchart TD
 
 **Kaynak kod:** [Batarya çekirdeği](../../ros2_ws/src/fleet_battery_simulator/fleet_battery_simulator/consumption.py) · [ROS düğümü](../../ros2_ws/src/fleet_battery_simulator/fleet_battery_simulator/node.py)
 
-**Test / kanıt:** [C4.1 tüketim raporu](../validation/c4/c4-1-validation-2026-11-06.md) · [C4.2 entegrasyon raporu](../validation/c4/c4-2-validation-2026-11-06.md)
+**Test / kanıt:** [C4.1 tüketim raporu](../archive/validation/c4/c4-1-validation-2026-11-06.md) · [C4.2 entegrasyon raporu](../archive/validation/c4/c4-2-validation-2026-11-06.md)
 
-**Sınır / fark:** Her düğüm bir robotu izler. Geri sarmada simülatör enerjiyi korur, Executor ve Fleet Manager ise yeni atamayı senaryo resetine kadar kilitler. [C4.4 fiziksel şarjı](../validation/c4/c4-4-validation-2026-11-06.md) kısa süreli sahiplik ve temas kanıtı kullanır.
+**Sınır / fark:** Her düğüm bir robotu izler. Geri sarmada simülatör enerjiyi korur, Executor ve Fleet Manager ise yeni atamayı senaryo resetine kadar kilitler. [C4.4 fiziksel şarjı](../archive/validation/c4/c4-4-validation-2026-11-06.md) kısa süreli sahiplik ve temas kanıtı kullanır.
 
 ![Wh batarya hesabı](svg/battery-wh-integration.svg)
 
@@ -653,7 +653,7 @@ flowchart TD
 
 **Test / kanıt:** [test_fleet_manager_domain.py](../../tests/test_fleet_manager_domain.py)
 
-**Sınır / fark:** Şarj için kaynak sahibi ile damgalı fiziksel kanıt eşleşir. [C4.4 kanıtı](../validation/c4/c4-4-validation-2026-11-06.md)
+**Sınır / fark:** Şarj için kaynak sahibi ile damgalı fiziksel kanıt eşleşir. [C4.4 kanıtı](../archive/validation/c4/c4-4-validation-2026-11-06.md)
 
 ![Şarj sırası ve istasyon seçimi](svg/charging-queue-selection.svg)
 
@@ -705,7 +705,7 @@ flowchart TD
 
 **Kaynak kod:** [state_machine.py](../../ros2_ws/src/fleet_robot_executor/fleet_robot_executor/state_machine.py)
 
-**Test / kanıt:** [C4.4 şarj politikası ve fiziksel devir](../validation/c4/c4-4-validation-2026-11-06.md)
+**Test / kanıt:** [C4.4 şarj politikası ve fiziksel devir](../archive/validation/c4/c4-4-validation-2026-11-06.md)
 
 **Sınır / fark:** Uygun boş robotlara öncelik verilir. Fiziksel ayrılma iki güncel pozla doğrulanır.
 
@@ -760,7 +760,7 @@ flowchart TD
 
 **Kaynak kod:** [station_dispatch.py](../../backend/fleet_manager/domain/station_dispatch.py) · [reservations.py](../../backend/fleet_manager/domain/reservations.py) · [event_loop.py](../../backend/fleet_manager/event_loop.py)
 
-**Test / kanıt:** [C4.3 doğrulaması](../validation/c4/c4-3-validation-2026-11-06.md)
+**Test / kanıt:** [C4.3 doğrulaması](../archive/validation/c4/c4-3-validation-2026-11-06.md)
 
 **Sınır / fark:** C4.3 adayları robotun Nav2 rota mesafesiyle sıralar. C4.4 şarj kuyruğunu ve fiziksel dock devrini ekler. Normal bırakma ve operatörün iç `UNBLOCK` olayı ayrı akışlardır. [Fiziksel kanıt koşulları](../design/c3-2-sqlite-outbox.md#istasyon-bırakma-ve-blocked-kurtarma)
 
@@ -944,7 +944,7 @@ flowchart TD
 |---|---|---|
 | Kabul edilmiş RobotStatus, görev ve rezervasyon kayıtları, ROS TF ve gözlemlenen Nav2 Path | Sürümlü ürün snapshot’ı ve ayrı TF/Path mesajları | Her kaynağın oturum, sıra, zaman ve koordinat çerçevesi ayrı denetlenir. |
 
-[Entegrasyon sözleşmesi](../design/c5-3d-operations.md) kaynak sınırlarını açıklar. [Kaynak kod](../../backend/dashboard) · [Chrome/Fortress doğrulaması](../validation/c5/c5-stage1-5-validation-2026-11-06.md)
+[Entegrasyon sözleşmesi](../design/c5-3d-operations.md) kaynak sınırlarını açıklar. [Kaynak kod](../../backend/dashboard) · [Chrome/Fortress doğrulaması](../archive/validation/c5/c5-stage1-5-validation-2026-11-06.md)
 
 ![REST / WebSocket ve 3D panel](svg/rest-websocket-gui.svg)
 
@@ -997,7 +997,7 @@ flowchart LR
 
 **Kaynak kod:** [route_planning.py](../../backend/fleet_manager/adapters/route_planning.py) · [route_cache.py](../../backend/fleet_manager/adapters/route_cache.py) · [route_resolver.py](../../backend/fleet_manager/adapters/route_resolver.py)
 
-**Test / kanıt:** [Görev 5+6 doğrulama raporu](../validation/c3/c3-3-4-task-5-6-validation-2026-11-05.md)
+**Test / kanıt:** [Görev 5+6 doğrulama raporu](../archive/validation/c3/c3-3-4-task-5-6-validation-2026-11-05.md)
 
 **Sınır / fark:** Canlı harita revizyonu bildiriminin kaynağı çalışma ortamına bağlıdır. T03 bağımsız planner sondası kendi önbelleğini yönetir.
 
@@ -1097,7 +1097,7 @@ flowchart TD
 
 ## Üretim ve doğrulama
 
-Mermaid CLI 11.12.0 ile kaynaklar SVG'ye çevrilir; bu araç ürün bağımlılığı değildir. Komutlar, görüntü denetimi ve sınırlar [doğrulama komut ekinde](../validation/organization/organization-commands-2026-10-26.md) bulunur. GitHub sunucusunda render testi yapılmadı; yerel Mermaid render ve SVG gömme kontrolü bununla karıştırılmaz.
+Mermaid CLI 11.12.0 ile kaynaklar SVG'ye çevrilir; bu araç ürün bağımlılığı değildir. Komutlar, görüntü denetimi ve sınırlar [doğrulama komut ekinde](../archive/validation/organization/organization-commands-2026-10-26.md) bulunur. GitHub sunucusunda render testi yapılmadı; yerel Mermaid render ve SVG gömme kontrolü bununla karıştırılmaz.
 
 ## Eksik akışlar
 
@@ -1143,6 +1143,6 @@ flowchart TD
 
 ## C5 robotlar arası farkındalık — PARTIAL
 
-[Deneysel katman tasarımı](../design/c5-peer-awareness.md) · [Canlı doğrulama](../validation/c5/peer-awareness-2026-11-18.md) · [Mermaid](src/peer-awareness.mmd) · [SVG](svg/peer-awareness.svg). Global/yerel peer gözlemi uygulanmıştır; gerçek izinle koordinasyon ve dar koridor kabulü doğrulanmış değildir.
+[Deneysel katman tasarımı](../design/c5-peer-awareness.md) · [Canlı doğrulama](../archive/validation/c5/peer-awareness-2026-11-18.md) · [Mermaid](src/peer-awareness.mmd) · [SVG](svg/peer-awareness.svg). Global/yerel peer gözlemi uygulanmıştır; gerçek izinle koordinasyon ve dar koridor kabulü doğrulanmış değildir.
 
 ![Robotlar arası farkındalık](svg/peer-awareness.svg)

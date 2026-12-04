@@ -72,11 +72,11 @@ Karar belgelerinin başlığındaki “henüz test edilmedi” ifadesi belge tar
 
 ### Tarihsel C3.3.3 kanıtının sınırı
 
-[C3.3.3 raporu](../c3/c3-3-3-validation-2026-10-24.md) 10/10 bildirir. [Test çalıştırıcısında](../../../docker/simulation-c3-3-3/check.py) T05 N=2, T06 rezervasyon ve T07 tazelik kontrolleri saf domain/elle verilen veriyle yapılır; T08 yeni oturum olayı enjekte eder. Bunlar tam fiziksel restart/istasyon sürüşü senaryosu olarak sunulamaz. Bu düzenlemede canlı koşu yeniden yapılmadı ve tarihsel rapor değiştirilmedi.
+[C3.3.3 raporu](../../archive/validation/c3/c3-3-3-validation-2026-10-24.md) 10/10 bildirir. [Test çalıştırıcısında](../../../docker/simulation-c3-3-3/check.py) T05 N=2, T06 rezervasyon ve T07 tazelik kontrolleri saf domain/elle verilen veriyle yapılır; T08 yeni oturum olayı enjekte eder. Bunlar tam fiziksel restart/istasyon sürüşü senaryosu olarak sunulamaz. Bu düzenlemede canlı koşu yeniden yapılmadı ve tarihsel rapor değiştirilmedi.
 
 ## Çalıştırılan kontroller
 
-Komutlar ve yeniden üretim ayrıntıları [komut ekindedir](organization-commands-2026-10-26.md).
+Komutlar ve yeniden üretim ayrıntıları [komut ekindedir](../../archive/validation/organization/organization-commands-2026-10-26.md).
 
 | Kontrol | Sonuç / kapsam |
 |---|---|

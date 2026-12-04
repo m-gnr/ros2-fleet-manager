@@ -22,6 +22,6 @@ Tarayıcı bağlantıyı ve veri güvenilirliğini ayrı izler. Bağlantı kayb�
 
 ## İşletim ve sınırlamalar
 
-[API ve güvenilirlik sözleşmesi](c5-readonly-api.md) süreç sınırlarını tamamlar. [Arayüz ve koordinat dönüşümü](c5-dashboard-ui.md) ölçümün ekrana nasıl taşındığını açıklar. [Çalıştırma ve doğrulama komutları](../validation/c5/c5-stage1-commands-2026-11-06.md) iki robotlu C4.5 kabul katmanını kullanır.
+[API ve güvenilirlik sözleşmesi](c5-readonly-api.md) süreç sınırlarını tamamlar. [Arayüz ve koordinat dönüşümü](c5-dashboard-ui.md) ölçümün ekrana nasıl taşındığını açıklar. [Çalıştırma ve doğrulama komutları](../archive/validation/c5/c5-stage1-commands-2026-11-06.md) iki robotlu C4.5 kabul katmanını kullanır.
 
 Bu aşamada doğrulama düzeneği simulation ve backend konteynerlerini, ayrı FastAPI sürecini ve host üzerindeki Vite sunumunu çalıştırır. Nihai ürün Compose dağıtımı ve üretim web sunumu ayrı aşamalardır. SQLite dosyası mevcut senaryo kurallarını izler. Canlı FM yeniden başlatma veya geçmişten fiziksel sahiplik kurtarma kapsam dışıdır.

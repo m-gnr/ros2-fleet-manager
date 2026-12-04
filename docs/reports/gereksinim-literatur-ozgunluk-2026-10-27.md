@@ -533,7 +533,7 @@ Aşağıdaki dosyalar depo köküne göre verilmiştir. G01–G24 tabloları aç
 | G14–G15 | [22], [23], [27] | Ürün kabul testi yok; [mock feeder](../../docker/simulation-c3-3-3/mock_battery_feeder.py) yalnız test girdisi. |
 | G16 | [25] | [reservations](../../backend/fleet_manager/domain/reservations.py); [domain testleri](../../tests/test_fleet_manager_domain.py) |
 | G17–G18 | [22], [23], [25] | Tam lojistik kabul testi yok; [builder](../../backend/fleet_manager/builder.py), Executor durum yardımcıları. |
-| G19 | [25] | [Executor testleri](../../tests/test_executor_state_machine.py); [C2.3 kaydı](../validation/c2/c2-3-validation-2026-10-24.md) |
+| G19 | [25] | [Executor testleri](../../tests/test_executor_state_machine.py); [C2.3 kaydı](../archive/validation/c2/c2-3-validation-2026-10-24.md) |
 | G20 | [27] | [config testleri](../../tests/test_config.py); [builder testleri](../../tests/test_fleet_builder.py) |
 | G21 | [25], [27] | [IDL](../../interfaces/fleet_interfaces/); [iki robot config testleri](../../tests/test_c3_3_3_config.py) |
 | G22–G23 | [22], [24] | Ürün uygulaması/kabul testi yok; [panel ve Apply diyagram kataloğu](../diagrams/README.md). |

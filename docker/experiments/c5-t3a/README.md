@@ -20,8 +20,8 @@ ACK üretmez. Geçerli ACK yalnız gerçek native signed readback'ten kaydedilir
 Native nonzero ret tanısı, reddedilen paketin hash'ini taşır; son kabul edilen
 komutun hash'i ve ACK'siyle karıştırılmaz.
 
-[Çalıştırılmış komutlar ve ortam](../../../docs/validation/c5/c5-t3a-native-permit-commands-2026-11-18.md)
-· [Sonuçlar ve sınırlar](../../../docs/validation/c5/c5-t3a-native-permit-2026-11-18.md)
+[Çalıştırılmış komutlar ve ortam](../../../docs/archive/validation/c5/c5-t3a-native-permit-commands-2026-11-18.md)
+· [Sonuçlar ve sınırlar](../../../docs/archive/validation/c5/c5-t3a-native-permit-2026-11-18.md)
 · [Mevcut B6B.2 tasarımına T3A eki](../../../docs/design/c5-b6b2-traffic-permit-protocol.md).
 
 ACK, `APPLIED`, güncel fiziksel duruş, release veya hareket güvenliği kabulü

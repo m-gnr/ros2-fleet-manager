@@ -2,7 +2,7 @@
 
 Yalnız açık deney fixture'ı. Varsayılan launcher/GUI tarafından yüklenmez.
 Nonzero, rearm, rollover, hold/resume ve fiziksel release API'si yoktur.
-[Sonuç ve sınırlar](../../../docs/validation/c5/c5-t3c1a-native-worker-2026-11-19.md).
+[Sonuç ve sınırlar](../../../docs/archive/validation/c5/c5-t3c1a-native-worker-2026-11-19.md).
 
 - `worker.cc`, mevcut B6B.7 `AuthorizedZero` ve B6B.5 `Lease` sınıflarını
   değiştirmeden ayrı süreçte kullanır. FM zarfı/ACK imzası ve tam body korunur.

@@ -192,7 +192,7 @@ def test_real_ros_ign_transport_and_process_loss():
 def test_product_baseline_unchanged():
     import hashlib
     root = HERE.parents[2]
-    baseline = json.loads((root/'docs/validation/c5/c5-b6b6-authorization-2026-11-15/product-baseline.json').read_text())
+    baseline = json.loads((root/'docs/archive/validation/c5/c5-b6b6-authorization-2026-11-15/product-baseline.json').read_text())
     assert all(hashlib.sha256((root/name).read_bytes()).hexdigest() == digest for name, digest in baseline.items())
     print(f'{len(baseline)} tracked non-document files unchanged; includes C5-A/config/launcher')
 

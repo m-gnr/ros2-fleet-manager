@@ -1,6 +1,6 @@
 # C5 Aşama 2.0 — Dinamik batarya kontrolü doğrulaması
 
-12 Kasım 2026. [Tasarım ve erişim sözleşmesi](../../design/c5-battery-simulation-control.md) · [Komut eki](battery-control-commands-2026-11-12.md) · [Ham kanıt](battery-control-2026-11-12/)
+12 Kasım 2026. [Tasarım ve erişim sözleşmesi](../../design/c5-battery-simulation-control.md) · [Komut eki](../../archive/validation/c5/battery-control-commands-2026-11-12.md) · [Ham kanıt](../../archive/validation/c5/battery-control-2026-11-12/)
 
 ## Sonuç
 
@@ -8,13 +8,13 @@ Kullanıcının robot sayısından bağımsız simülasyon kontrolü talebi **ON
 
 | Kontrol | Sonuç | Kanıt |
 |---|---|---|
-| Bütün host testleri | 460 geçti, 22 atlandı | [Son host koşusu](battery-control-2026-11-12/host-tests-final.log) |
-| Gerçek ROS servisleri + ilgili C4 regresyonu | 51 geçti, 0 atlandı | [Cyclone DDS son koşusu](battery-control-2026-11-12/ros-tests-final.log) |
-| TypeScript + Vite build | Geçti | [Build](battery-control-2026-11-12/frontend-build-final.log) |
-| Chrome regresyonu + yeni panel testi | 24 geçti | [Chrome](battery-control-2026-11-12/chrome-tests-final.log) |
-| Canlı iki simülatör → API → Chrome | Geçti | [Canlı sonuç](battery-control-2026-11-12/live-chrome-service-auth.log), [geri okumalar](battery-control-2026-11-12/live-chrome.json), [görüntü](battery-control-2026-11-12/live-chrome.png) |
-| IDL build | Geçti | [colcon](battery-control-2026-11-12/idl-build.log) |
-| Mermaid/SVG | Üretildi | [Render](battery-control-2026-11-12/diagram-render.log) |
+| Bütün host testleri | 460 geçti, 22 atlandı | [Son host koşusu](../../archive/validation/c5/battery-control-2026-11-12/host-tests-final.log) |
+| Gerçek ROS servisleri + ilgili C4 regresyonu | 51 geçti, 0 atlandı | [Cyclone DDS son koşusu](../../archive/validation/c5/battery-control-2026-11-12/ros-tests-final.log) |
+| TypeScript + Vite build | Geçti | [Build](../../archive/validation/c5/battery-control-2026-11-12/frontend-build-final.log) |
+| Chrome regresyonu + yeni panel testi | 24 geçti | [Chrome](../../archive/validation/c5/battery-control-2026-11-12/chrome-tests-final.log) |
+| Canlı iki simülatör → API → Chrome | Geçti | [Canlı sonuç](../../archive/validation/c5/battery-control-2026-11-12/live-chrome-service-auth.log), [geri okumalar](../../archive/validation/c5/battery-control-2026-11-12/live-chrome.json), [görüntü](../../archive/validation/c5/battery-control-2026-11-12/live-chrome.png) |
+| IDL build | Geçti | [colcon](../../archive/validation/c5/battery-control-2026-11-12/idl-build.log) |
+| Mermaid/SVG | Üretildi | [Render](../../archive/validation/c5/battery-control-2026-11-12/diagram-render.log) |
 
 Host atlamaları ROS/entegrasyon ortamı gerektiren testlerdir; geçiş sayısına katılmaz. ROS seçkisi yeni iki testin yanında `test_battery_ros2`, `test_c42_battery_ros2`, `test_c44_charging` ve yeni kontrol mantığını içerir. Bu seçki bütün C4/C5 Fortress kabulünün tekrarlandığı anlamına gelmez.
 

@@ -1,6 +1,6 @@
 # C5 — 30 × 18 m dağıtılmış depo ve katalog görev girişi
 
-11 Kasım 2026 · Dal `feat/c5-warehouse-grid-layout` · Taban `30373ff` · [Komut eki](warehouse-30x18-commands-2026-11-11.md)
+11 Kasım 2026 · Dal `feat/c5-warehouse-grid-layout` · Taban `30373ff` · [Komut eki](../../archive/validation/c5/warehouse-30x18-commands-2026-11-11.md)
 
 ## Yerleşim ve kullanıcı seçimi
 
@@ -25,7 +25,7 @@ Raf noktaları hem alım hem teslim rolünü destekler. `inbound_1 → pick_B1` 
 
 Canlı iki robotun her haritası, PGM’nin 277.200 hücresinin tamamıyla eşleşti. On raf merkezi her iki global costmap’te engeldi. Bütün **27 istasyon yaklaşma merkezi**, iki Nav2 global costmap’inde de **0 maliyetli** çıktı. Üç rotanın altı gözlemlenen planında 99–100 engel maliyetli hücre bulunmadı. Bazı dönüşler şişirme katmanında 55–58 maliyetli hücrelerden geçer.
 
-Aynı profil host üzerinde yeniden üretildiğinde `warehouse.sdf`, `map.pgm` ve `scene.json` canlı koşudaki dosyalarla bayt düzeyinde eşleşti. [Hash ve rota ölçümleri](warehouse-30x18/geometry-audit.json) · [Nav2 global costmap kaydı](warehouse-30x18/nav2-costmap.json)
+Aynı profil host üzerinde yeniden üretildiğinde `warehouse.sdf`, `map.pgm` ve `scene.json` canlı koşudaki dosyalarla bayt düzeyinde eşleşti. [Hash ve rota ölçümleri](../../archive/validation/c5/warehouse-30x18/geometry-audit.json) · [Nav2 global costmap kaydı](../../archive/validation/c5/warehouse-30x18/nav2-costmap.json)
 
 ## Fortress / Nav2 fiziksel sonuçları
 
@@ -40,7 +40,7 @@ Aynı profil host üzerinde yeniden üretildiğinde `warehouse.sdf`, `map.pgm` v
 | `inbound_1 → pick_B1` | **Geçti** | 0,224 / 0,198 m | 8,226 m, 326 nokta |
 | Aynı koridorda iki karşı yönlü robot | **Geçti** | İki goal `SUCCEEDED` | C koridorunda X sırası tersine döndü. Eşleşen örneklerde en küçük merkez mesafesi 1,302 m |
 
-Son koşularda robot–robot veya robot–raf/duvar temas kaydı oluşmadı. Karşılıklı geçişte Y = −1,75 ve −0,50 m olan önceden ayrılmış iki şerit kullanıldı. Üç çiftin her ayağında en çok noktalı gözlemlenen Nav2 planı, Gazebo fiziksel poz örnekleri ve goal sonuçları saklandı. İki simülasyon da Nav2 lifecycle ve süreç kapanışlarını temiz tamamladı. [Üç çift ham kaydı](warehouse-30x18/live-routes.json) · [Karşılıklı geçiş ham kaydı](warehouse-30x18/live-passing.json) · [Kapanışlar](warehouse-30x18/shutdown.json)
+Son koşularda robot–robot veya robot–raf/duvar temas kaydı oluşmadı. Karşılıklı geçişte Y = −1,75 ve −0,50 m olan önceden ayrılmış iki şerit kullanıldı. Üç çiftin her ayağında en çok noktalı gözlemlenen Nav2 planı, Gazebo fiziksel poz örnekleri ve goal sonuçları saklandı. İki simülasyon da Nav2 lifecycle ve süreç kapanışlarını temiz tamamladı. [Üç çift ham kaydı](warehouse-30x18/live-routes.json) · [Karşılıklı geçiş ham kaydı](warehouse-30x18/live-passing.json) · [Kapanışlar](../../archive/validation/c5/warehouse-30x18/shutdown.json)
 
 ## Tarayıcı, görev oluşturma ve kalıcılık
 
@@ -48,7 +48,7 @@ Son koşularda robot–robot veya robot–raf/duvar temas kaydı oluşmadı. Kar
 
 Costmap görüntüsü çalışan Nav2’den alınmış **kayıttır**. Sürekli canlı costmap akışı değildir. Son depo görüntülerinde Nav2/TF poz ve plan kaydı yeniden oynatılır. Ürün snapshot’ı robot telemetrisi uydurmayan başlangıç Fleet Manager görünümüdür. Önce görüntüsü tarihsel 20 × 12 m kontrollü ürün fikstürünü kullanır.
 
-Üç örnek görev ayrıca Chrome’dan gerçek HTTP API’ye gönderildi. Yerel soket üzerinden aynı tek consumer’a ulaştılar. SQLite’ta üç ayrı `QUEUED` kaydı, doğru alım/teslim koordinatları ve öncelikler görüldü. `integrity_check=ok`, foreign key hatası yok. Ekrandaki bu görev tablosu gerçek API/SQLite akışından gelir. Bu host koşusunda ROS robotları bağlanmadığı için görevler kuyrukta kaldı. [Tarayıcı kanıtı](warehouse-30x18/chrome-evidence.json) · [Üç görev ve SQLite kanıtı](warehouse-30x18/task-evidence.json)
+Üç örnek görev ayrıca Chrome’dan gerçek HTTP API’ye gönderildi. Yerel soket üzerinden aynı tek consumer’a ulaştılar. SQLite’ta üç ayrı `QUEUED` kaydı, doğru alım/teslim koordinatları ve öncelikler görüldü. `integrity_check=ok`, foreign key hatası yok. Ekrandaki bu görev tablosu gerçek API/SQLite akışından gelir. Bu host koşusunda ROS robotları bağlanmadığı için görevler kuyrukta kaldı. [Tarayıcı kanıtı](../../archive/validation/c5/warehouse-30x18/chrome-evidence.json) · [Üç görev ve SQLite kanıtı](../../archive/validation/c5/warehouse-30x18/task-evidence.json)
 
 Host seçkisinde **87 test**, Chrome regresyonunda **23 test** geçti. Aynı UUID ile retry tek görev bıraktı. Değişen uç/öncelikle UUID kullanımı, yanlış Origin, eski kaynak oturumu, farklı profil özeti ve geçersiz uç rolü reddedildi. Salt okunur API kurulumu `POST /api/tasks` için 405 davranışını korudu. Yeni ROS Fleet Manager runtime’ı IDL derlemesinden sonra başlatıldı, snapshot/soket oluşturdu ve SIGINT ile 0 koduyla kapandı. [Python](warehouse-30x18/python.log) · [Playwright](warehouse-30x18/playwright.log) · [Derleme](warehouse-30x18/build.log) · [Runtime smoke](warehouse-30x18/runtime-smoke.log)
 

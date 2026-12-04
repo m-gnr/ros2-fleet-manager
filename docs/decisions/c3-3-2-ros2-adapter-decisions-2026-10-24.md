@@ -11,7 +11,7 @@
 - [AGENTS.md](../../AGENTS.md) ve [proje bağlamı](../project-context.md): çalışma kuralları, kaynak önceliği ve kişisel notların korunması.
 - [Nihai mimari PDF](../ROS2_Fleet_Manager_Nihai_Mimari_Kararlar_2026-10-23.pdf), DOC-ARCH-2026-10-23-FINAL v1.0, bölüm 5–8 ve 11: durum otoritesi, kimlik eşleştirme, güvenli preemption, enerji ve arayüzler.
 - [C2 kararları](c2-executor-decisions-2026-10-24.md), [C3 kararları](c3-fleet-manager-decisions-2026-10-24.md), [C3.2 sözleşmesi](../design/c3-2-sqlite-outbox.md), [C3.3 entegrasyon kararları](c3-3-integration-decisions-2026-10-24.md) ve [C3.3.1 güvenlik kararları](c3-3-1-executor-safety-decisions-2026-10-24.md).
-- İncelenen depo tabanı `1eb4c36` commit'idir. C1–C3.3.1 uygulaması tamamlanmış ve Executor tarafı [C3.3.1 doğrulama raporu](../validation/c3/c3-3-1-validation-2026-10-24.md) ile test edilmiştir.
+- İncelenen depo tabanı `1eb4c36` commit'idir. C1–C3.3.1 uygulaması tamamlanmış ve Executor tarafı [C3.3.1 doğrulama raporu](../archive/validation/c3/c3-3-1-validation-2026-10-24.md) ile test edilmiştir.
 
 Bu belge, C3.3.2 adaptör entegrasyonu öncesinde açık bırakılan sayısal değerleri, veri yapılarını ve güvenlik kontrol noktalarını resmileştirir.
 

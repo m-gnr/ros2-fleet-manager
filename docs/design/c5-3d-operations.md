@@ -38,31 +38,31 @@ Her robotun AMCL, Nav2 ve TF ilk hazır olma monotonic süreleri ve UTC gözlem 
 
 Bu kapı TF üretmez, TF'yi değiştirmez ve Nav2'ye goal göndermez. Önceki manuel koşuda gözlenen ilk `0/2 TF LIVE` arızasının nedeni de geciken ROS dönüşümü değildi: API köprüye `scene` Docker DNS adıyla gidiyordu, ancak standalone launcher'da API ve köprü aynı container içindeydi ve `scene` alias'ı yoktu. Standalone stage-1 launcher API'ye `127.0.0.1` köprü adresini açıkça verir; Compose kullanımında varsayılan `scene` service adı korunur. Gerçek TF geç gelirse başlatıcı API'yi açmadan bounded biçimde bekler.
 
-İki robotlu cold-start kanıtı ve phase zamanları [C5 TF başlangıç doğrulamasında](../validation/c5/c5-alpha-beta-tf-startup-2026-11-17.md); yeniden üretim komutları [komut ekinde](../validation/c5/c5-alpha-beta-tf-startup-commands-2026-11-17.md) tutulur.
+İki robotlu cold-start kanıtı ve phase zamanları [C5 TF başlangıç doğrulamasında](../archive/validation/c5/c5-alpha-beta-tf-startup-2026-11-17.md); yeniden üretim komutları [komut ekinde](../archive/validation/c5/c5-alpha-beta-tf-startup-commands-2026-11-17.md) tutulur.
 
 ## Aşama 1.7B hazır depo
 
-Sunum sahnesi yerel CC0 GLB dekorunu asenkron yükler. Model hazır olunca şematik rafların yerini alır. İstasyonlar ile öncelikli görevin alım ve teslim noktaları doğrulanmış C5 snapshot’ından map koordinatlarında çizilir. Model seçimi, kaynak ve ölçüm kanıtı [Aşama 1.7B doğrulama raporunda](../validation/c5/c5-stage1-7b-validation-2026-11-07.md).
+Sunum sahnesi yerel CC0 GLB dekorunu asenkron yükler. Model hazır olunca şematik rafların yerini alır. İstasyonlar ile öncelikli görevin alım ve teslim noktaları doğrulanmış C5 snapshot’ından map koordinatlarında çizilir. Model seçimi, kaynak ve ölçüm kanıtı [Aşama 1.7B doğrulama raporunda](../archive/validation/c5/c5-stage1-7b-validation-2026-11-07.md).
 
 ## Aşama 1.7C depo sunumu
 
-Raf ve palet ayak izleri çevrede tutulur. Depo zemini, raf numaraları ve güvenlik çizgileri temsili geometri grubunda kalır. Operasyon katmanında şarj ünitesi ve park yönü istasyon snapshot’ındaki map pozu ve yönüyle hizalanır. Alım ve teslim alanları öncelikli görev çiftiyle birlikte görünür. Ayrıntı panelindeki Burger önizlemesi aynı gövdeden alınmış statik bir görseldir. Yerleşim gerekçesi, Chrome ölçümleri ve canlı kanıt [Aşama 1.7C raporunda](../validation/c5/c5-stage1-7c-validation-2026-11-07.md).
+Raf ve palet ayak izleri çevrede tutulur. Depo zemini, raf numaraları ve güvenlik çizgileri temsili geometri grubunda kalır. Operasyon katmanında şarj ünitesi ve park yönü istasyon snapshot’ındaki map pozu ve yönüyle hizalanır. Alım ve teslim alanları öncelikli görev çiftiyle birlikte görünür. Ayrıntı panelindeki Burger önizlemesi aynı gövdeden alınmış statik bir görseldir. Yerleşim gerekçesi, Chrome ölçümleri ve canlı kanıt [Aşama 1.7C raporunda](../archive/validation/c5/c5-stage1-7c-validation-2026-11-07.md).
 
 ## Aşama 1.7D duvarlar ve operasyon bölgeleri
 
 Arka duvar, yükleme kepengi, yan kesitler ve koridor boyası sunum geometrisidir. Yerleşim haritanın operasyon alanını çevreler. Serbest kameradan bir dekor grubunun kutusu robot gövdesine görüşü kapatırsa grup geçici olarak kesilir. İlk ve üstten kadraj, dekorun tam sınırlarına göre hesaplanır.
 
-Şarj, park, alım ve teslim zeminde 0,92 m kare, simge ve metinle ayrılır. Alım ve teslim aynı map noktasındaysa kareyi paylaşır. Zemin boyası görsel ölçüdür. İstasyon sahipliği, C4 şarj durumu ve görev çiftinin seçimi mevcut snapshot kurallarını kullanır. [Yerleşim ve doğrulama](../validation/c5/c5-stage1-7d-validation-2026-11-07.md)
+Şarj, park, alım ve teslim zeminde 0,92 m kare, simge ve metinle ayrılır. Alım ve teslim aynı map noktasındaysa kareyi paylaşır. Zemin boyası görsel ölçüdür. İstasyon sahipliği, C4 şarj durumu ve görev çiftinin seçimi mevcut snapshot kurallarını kullanır. [Yerleşim ve doğrulama](../archive/validation/c5/c5-stage1-7d-validation-2026-11-07.md)
 
 ## Aşama 1.7E işlevsel iç yerleşim
 
-Ana koridor, kepenk önü, raf geçidi ve operasyon cepleri temsili dekor grubunda kalır. Alçak bölmeler bağımsız kesilebilir; GLB iç rafı ayrı bir statik mesh’tir. İstasyon çerçeveleri ve görev işaretleri canlı snapshot katmanındadır. Kesişen alım/teslim kareleri ayırıcı doğruyla bölünür, map pozları değişmez. Sahne etiketleri kısa durum gösterir; sahiplik kaydı robot ayrıntılarında açılır. [Yerleşim ve ölçüm kapsamı](../validation/c5/c5-stage1-7e-validation-2026-11-08.md)
+Ana koridor, kepenk önü, raf geçidi ve operasyon cepleri temsili dekor grubunda kalır. Alçak bölmeler bağımsız kesilebilir; GLB iç rafı ayrı bir statik mesh’tir. İstasyon çerçeveleri ve görev işaretleri canlı snapshot katmanındadır. Kesişen alım/teslim kareleri ayırıcı doğruyla bölünür, map pozları değişmez. Sahne etiketleri kısa durum gösterir; sahiplik kaydı robot ayrıntılarında açılır. [Yerleşim ve ölçüm kapsamı](../archive/validation/c5/c5-stage1-7e-validation-2026-11-08.md)
 
 ## 11 Kasım 2026 dağıtılmış depo ve katalogdan görev girişi
 
 Kullanıcı 30 × 18 m, raflara dağılmış alım ve birden fazla teslim bölgesi istedi. Mevcut 12 blok ile 8–10 pick sınırının çelişkisi açıklanınca 10 daha uzun blok ve 10 pick seçeneğini onayladı. Boyut, geometri, yaklaşma pozları, uç rolleri ve örnek görevler [tek profil dosyasındadır](../../config/fleet.warehouse-30x18.yaml). Bu seçim ürünün final kabulü değildir.
 
-17 Kasım park yerleşimi: üç `park_*` hedefi profilin doğu kenarına taşındı. 3D yuva çizgileri canlı istasyon pozlarından türetilir; yuva metni bağlıysa gerçek rezervasyon sahibini, boşsa istasyon ID'sini gösterir. Eski şerit görsel bekleme boyasıdır. Fleet Manager park istasyonunu rota ve enerji uygunluğuyla seçmeye devam eder; robot başına sabit yuva politikası uygulanmadı. [Kaynak ve doğrulama sınırları](../validation/c5/visualize-park-relocation-2026-11-17.md).
+17 Kasım park yerleşimi: üç `park_*` hedefi profilin doğu kenarına taşındı. 3D yuva çizgileri canlı istasyon pozlarından türetilir; yuva metni bağlıysa gerçek rezervasyon sahibini, boşsa istasyon ID'sini gösterir. Eski şerit görsel bekleme boyasıdır. Fleet Manager park istasyonunu rota ve enerji uygunluğuyla seçmeye devam eder; robot başına sabit yuva politikası uygulanmadı. [Kaynak ve doğrulama sınırları](../archive/validation/c5/visualize-park-relocation-2026-11-17.md).
 
 Görev oluşturma için API içinde ikinci bir Fleet Manager kurmak, SQLite’a doğrudan HTTP callback’inden yazmak ve mevcut tek consumer’a olay göndermek seçenekleri değerlendirildi. Üçüncü yol uygulandı. `runtime.py`, mevcut builder, `FleetEventLoop`, `FleetROS2Adapter` ve `OutboxDispatcher` sınıflarını çalıştırır. `publish_fleet(..., fleet_config=config)` aynı consumer’ın yanında izinleri 0600 olan yerel görev soketini açar. API ayrı süreçte kalır. Soket yolu snapshot’ın `.tasks.sock` uzantılı karşılığıdır ve container’ın yerel dosya sisteminde bulunur.
 
@@ -82,19 +82,19 @@ Katalog bulunan yeni profilde uzak görünüm bölge etiketlerini, yakın görü
 
 Bu değişiklik yalnız 3D sahnenin işaret ve etiket katmanındadır. Aktif/seçili görevin `pickup` ve `dropoff` pozları rolün canlı kaynağıdır. Statik katalogdaki `transfer_points.roles` izinleri tek rollü noktaları işaretler; iki rollü raf noktası aktif görevde kullanılmıyorsa nötr kalır. `kind` yalnız `roles` bulunmadığında katalog varsayılanıdır. Bölge türü görev rolünü belirlemez. Çakışan katalog işareti, canlı görev işaretinin altında ikinci kez çizilmez.
 
-Alım dolu `#168DA4` kare ve beyaz yukarı ok; bırakma açık zeminli `#D18A28` çerçeve ve aşağı oktur. İkisinin iç işareti 0,92 × 0,92 m, görsel tabanı 1,24 × 1,24 m karedir. Birbirine çok yakın iki canlı görev pozu için mevcut kesilmiş işaret kuralı sürer. Şarj ve park düşük doygunluklu servis renklerinde kalır. Bölge boyası gri tonludur. Nokta adları mevcut kamera uzaklığına bağlı yerleştirilir; 15 m'de açılıp 17 m'de kapanan histerezis eşik geçişindeki titreşimi azaltır. Mevcut robot/raf çakışma denetimi korunur. [Doğrulama ve sınırlar](../validation/c5/visualize-v1-validation-2026-11-17.md).
+Alım dolu `#168DA4` kare ve beyaz yukarı ok; bırakma açık zeminli `#D18A28` çerçeve ve aşağı oktur. İkisinin iç işareti 0,92 × 0,92 m, görsel tabanı 1,24 × 1,24 m karedir. Birbirine çok yakın iki canlı görev pozu için mevcut kesilmiş işaret kuralı sürer. Şarj ve park düşük doygunluklu servis renklerinde kalır. Bölge boyası gri tonludur. Nokta adları mevcut kamera uzaklığına bağlı yerleştirilir; 15 m'de açılıp 17 m'de kapanan histerezis eşik geçişindeki titreşimi azaltır. Mevcut robot/raf çakışma denetimi korunur. [Doğrulama ve sınırlar](../archive/validation/c5/visualize-v1-validation-2026-11-17.md).
 
 ## Visualize V2 — zemin adları ve isteğe bağlı nokta bilgisi (17 Kasım 2026)
 
 V1'deki sürekli nokta etiketleri kaldırıldı. Bölge adları ve dört ana koridor adı, mevcut depo profilinin `zones` ve `aisles` alanlarından zemine düz, soluk yazı olarak yerleştirilir. Yerleşim raf sınırlarını, katalog görev pozlarını, şarj/park servis pozlarını ve diğer yazıları dışlar. Sağ üstteki büyük servis alanı `ŞARJ` adını taşır. Dar uzun bölgelerde yazı zeminde 90 derece döner. Yer bulunamazsa yazı rafın veya noktanın üzerine taşınmaz.
 
-Bir görev veya servis noktasının üzerine gelince küçük bilgi balonu açılır; tıklama balonu sabitler, boş zemine tıklama veya Escape kapatır. Balonda katalog nokta adı, mevcut işlevsel rol, varsa durum ve robot sahibi gösterilir. Katalog `roles` alanı iki rolü içeriyorsa aktif görevin rolü balonda ayrıca çift rollü nokta olarak belirtilir. Aktif görevi olmayan çift rollü noktada turkuaz dış ve amber iç çerçeve; rolü belirlenemeyen noktada soluk gri çerçeve kullanılır. Alım/bırakma işaretleri ve robot etiketleri korunur. [Doğrulama ve sınırlar](../validation/c5/visualize-v2-validation-2026-11-17.md).
+Bir görev veya servis noktasının üzerine gelince küçük bilgi balonu açılır; tıklama balonu sabitler, boş zemine tıklama veya Escape kapatır. Balonda katalog nokta adı, mevcut işlevsel rol, varsa durum ve robot sahibi gösterilir. Katalog `roles` alanı iki rolü içeriyorsa aktif görevin rolü balonda ayrıca çift rollü nokta olarak belirtilir. Aktif görevi olmayan çift rollü noktada turkuaz dış ve amber iç çerçeve; rolü belirlenemeyen noktada soluk gri çerçeve kullanılır. Alım/bırakma işaretleri ve robot etiketleri korunur. [Doğrulama ve sınırlar](../archive/validation/c5/visualize-v2-validation-2026-11-17.md).
 
 ## Visualize V2.3 — üç robotun parkta başlangıcı (17 Kasım 2026)
 
 30 × 18 m demo profilindeki üç robotun `initial_pose` değerleri sırasıyla `park_1`, `park_2`, `park_3` merkezidir; yaw `π` ile batıya bakarlar. Mevcut SDF üreticisi bu map x/y/yaw değerlerini Gazebo model pozuna doğrudan geçirir; Nav2 başlangıç pozu da aynı YAML'den üretilir. Bu eşleştirme yalnız senaryo başlangıcıdır. Fleet Manager'ın dinamik park seçimi ve rezervasyon sahipliği değiştirilmedi.
 
-Gazebo yardımcısı ortak `/tf` yayımladığından görselleştirici robot namespace'lerindeki TF aboneliklerine ek olarak ortak `/tf`'yi bir kez okur. Her robot okuyucusu yalnız kendi `map → robot/odom → robot/base_link` zincirini kabul eder. İzole demo `docker run` ağında API'nin `scene` köprü adını aynı container'a çözmesi gerekir. Başlangıç gözlemcisi SQLite'daki dört tablo oluşana kadar DB örneklemesini bekler. [Canlı doğrulama ve kalan sınırlar](../validation/c5/visualize-v2-3-validation-2026-11-17.md).
+Gazebo yardımcısı ortak `/tf` yayımladığından görselleştirici robot namespace'lerindeki TF aboneliklerine ek olarak ortak `/tf`'yi bir kez okur. Her robot okuyucusu yalnız kendi `map → robot/odom → robot/base_link` zincirini kabul eder. İzole demo `docker run` ağında API'nin `scene` köprü adını aynı container'a çözmesi gerekir. Başlangıç gözlemcisi SQLite'daki dört tablo oluşana kadar DB örneklemesini bekler. [Canlı doğrulama ve kalan sınırlar](../archive/validation/c5/visualize-v2-3-validation-2026-11-17.md).
 
 ## Visualize V3 — robot öncelikli sunum (17 Kasım 2026)
 
@@ -102,13 +102,13 @@ Robot modeli yalnız sunum grubunda 1,30 kat büyütülür; URDF/SDF, collision,
 
 Durum rengi yalnız ince zemin halkası ve yön üçgeninde, güncel Fleet Manager `RobotStatus.state` değerinden türetilir: `IDLE` `#64748B`, `EXECUTING_TASK` ile iki dönüş durumu `#6554B5`, `CHARGING` `#44846B`, `ERROR` `#C45151`. Bağlantı veya ürün telemetrisi güncel değilse bu dört anlamlı renkten biri atanmaz. Etiket, dönüş durumunun gerçek adını göstermeye devam eder; renk ailesi yeni bir durum tahmini değildir. V1 alım/bırakma renkleri değişmez.
 
-TF izi görev/aktif hareket durumunda son 2,8 m, 9 saniye ve 48 örnekle sınırlıdır; son gerçek hareket ölçümünden sonra 4,5 saniyede solar. Gözlemlenmiş Nav2 planı mevcut TTL ve kaynak denetimleriyle çizilir; rota yoksa çizgi üretilmez. İz ve plan nötr gri-mavidir, robot durum renklerini kullanmaz. Raf geometri ve konumları korunur; yalnız malzeme tonları açılır ve yatay kenar kalınlıkları azaltılır. [Doğrulama ve sınırlar](../validation/c5/visualize-v3-validation-2026-11-17.md).
+TF izi görev/aktif hareket durumunda son 2,8 m, 9 saniye ve 48 örnekle sınırlıdır; son gerçek hareket ölçümünden sonra 4,5 saniyede solar. Gözlemlenmiş Nav2 planı mevcut TTL ve kaynak denetimleriyle çizilir; rota yoksa çizgi üretilmez. İz ve plan nötr gri-mavidir, robot durum renklerini kullanmaz. Raf geometri ve konumları korunur; yalnız malzeme tonları açılır ve yatay kenar kalınlıkları azaltılır. [Doğrulama ve sınırlar](../archive/validation/c5/visualize-v3-validation-2026-11-17.md).
 
 ## Visualize V4 — zemin ve aydınlatma (17 Kasım 2026)
 
 Zeminde 1 m aralıklı, düşük opaklıklı gri-mavi kılavuz çizgileri tek `LineSegments` geometrisinde çizilir. Katman zemin üstünden ayrıdır ve koridor boyası, bölge yazıları, operasyon işaretleri ile park yuvalarının altında kalır. Raf ayak izleri ve fiziksel geometri değişmez; sert taban kutuları yerine tüm raflar tek instanced shader çiziminde kenara doğru saydamlaşan temas gölgeleri kullanır. Düşük kalite seçimi temas gölgelerini kapatır.
 
-Sahne açık gri-mavi zemin/duvar/raf paletini, yumuşak hemisphere ışığını ve tek yönlü düşük şiddetli ana ışığı kullanır. Raf malzemeleri mat kalır; yüz normallerinin ürettiği üst/yan/ön ton farkı korunur. WebGL shadow map, post-processing ve parlama açılmaz. [Doğrulama ve sınırlar](../validation/c5/visualize-v4-validation-2026-11-17.md).
+Sahne açık gri-mavi zemin/duvar/raf paletini, yumuşak hemisphere ışığını ve tek yönlü düşük şiddetli ana ışığı kullanır. Raf malzemeleri mat kalır; yüz normallerinin ürettiği üst/yan/ön ton farkı korunur. WebGL shadow map, post-processing ve parlama açılmaz. [Doğrulama ve sınırlar](../archive/validation/c5/visualize-v4-validation-2026-11-17.md).
 
 ## Visualize V5 — minimal dış çevre (17 Kasım 2026)
 
@@ -116,7 +116,7 @@ Sahne açık gri-mavi zemin/duvar/raf paletini, yumuşak hemisphere ışığın�
 
 Sevkiyatın doğu duvarı ortak profilde gerçek engeldir. `exteriorLayout.ts`, bu duvarın yalnız görsel kopyasını sevkiyat bölgesinin merkezinde iki parçaya ayırır; üst kiriş ve alçak eşik kalır. Kapalı yükleme kapısı ve yükseltilmiş platform robot geçişi algısını sınırlar. Ortak layout, YAML, Gazebo collision, occupancy ve Nav2 değişmez. Mal kabulün mevcut batı açıklığı korunur; yeni görev noktası veya navigasyon hedefi üretilmez.
 
-Alt araç satırındaki **Çevreyi göster**, dış kökü ve zeminle eşleşen arka planı açıp kapatır; kamera komutu veya sığdırma hesabı üretmez. Sevkiyatın görsel açıklığı depo grubunda kalır. Dış mesh'ler raycast'e katılmaz; robot/nokta görüş çizgisini kesen dış nesne geçici olarak gizlenir. Varsayılan kadraj değişmediği için bazı dış nesneler kenarda kırpılabilir; çevrenin bütününü incelemek için kullanıcı elle uzaklaşabilir. [Doğrulama ve sınırlar](../validation/c5/visualize-v5-validation-2026-11-17.md).
+Alt araç satırındaki **Çevreyi göster**, dış kökü ve zeminle eşleşen arka planı açıp kapatır; kamera komutu veya sığdırma hesabı üretmez. Sevkiyatın görsel açıklığı depo grubunda kalır. Dış mesh'ler raycast'e katılmaz; robot/nokta görüş çizgisini kesen dış nesne geçici olarak gizlenir. Varsayılan kadraj değişmediği için bazı dış nesneler kenarda kırpılabilir; çevrenin bütününü incelemek için kullanıcı elle uzaklaşabilir. [Doğrulama ve sınırlar](../archive/validation/c5/visualize-v5-validation-2026-11-17.md).
 
 ## Visualize V6 — yaşayan dış çevre (17 Kasım 2026)
 
@@ -126,14 +126,14 @@ Kullanıcının V6 talebi, V5'in hareketsiz dış çevresine yalnız **dekoratif
 
 Dekoratif timer 50 ms aralıkla en fazla yaklaşık 20 Hz görsel güncelleme ister; React state'i her karede değiştirmez. Çevre kapalı veya `document.hidden` iken timer iptal edilir; faz donar, dönüşte geçen süre yakalanmaz. Unmount temizliği timer ve visibility listener'ını kaldırır. Sabit saha için görüş kesiti kamera/robot/nokta pozu değişince yeniden hesaplanır; her dekoratif nesnenin instance'ları birlikte gizlenir. Dış mesh'ler pointer raycast'ine katılmaz. Dış kök kamera sığdırmasına girmez; yeni istasyon/hedef, fiziksel harita, ışık, shadow map veya post-processing yoktur.
 
-Çevre kapalıyken V5'in sevkiyat açıklığı ve V4 iç sahnesi korunur. Devam eden render'lar robot/TF veya kamera nedeniyle olabilir; dış hareket saati kapalıdır. `trace=1` tanılama modundaki benchmark event'i yalnız eşit yükte FPS karşılaştırması için frame ister; ürün akışında kullanılmaz. [V6 doğrulaması ve ölçüm sınırları](../validation/c5/visualize-v6-validation-2026-11-17.md).
+Çevre kapalıyken V5'in sevkiyat açıklığı ve V4 iç sahnesi korunur. Devam eden render'lar robot/TF veya kamera nedeniyle olabilir; dış hareket saati kapalıdır. `trace=1` tanılama modundaki benchmark event'i yalnız eşit yükte FPS karşılaştırması için frame ister; ürün akışında kullanılmaz. [V6 doğrulaması ve ölçüm sınırları](../archive/validation/c5/visualize-v6-validation-2026-11-17.md).
 
 ### V6 dış zemin paleti — 17 Kasım 2026
 
-V6 saha düzeni ve hareketi korunur. Kullanıcının sonraki isteğiyle düz zemin bölgeleri ayrıştırıldı: soluk adaçayı çim `#9aa98f`, sıcak krem-gri avlu `#b8b2a8`, aynı ailede biraz daha koyu kaldırım `#b0aba2`, koyu nötr asfalt `#626762`, soluk beyaz mevcut yol çizgileri `#d5d7d1`. Palet `exteriorSite.ts::exteriorPalette` içinde tek yerde tutulur. Kaldırım yalnız kendi malzemesinde ışıktan bağımsız düz renk kullanır; diğer `Boxes` çağrılarının varsayılan malzemesi değişmez. Depo zemini ve çevre kapalı arka planı değiştirilmez. Açıktan koyuya depo → avlu → kaldırım → çim → yol sırası hedeflenir. Yeni doku/desen veya geometri eklenmez. [Güncel kontrol](../validation/c5/visualize-v6-palette-2026-11-17.md).
+V6 saha düzeni ve hareketi korunur. Kullanıcının sonraki isteğiyle düz zemin bölgeleri ayrıştırıldı: soluk adaçayı çim `#9aa98f`, sıcak krem-gri avlu `#b8b2a8`, aynı ailede biraz daha koyu kaldırım `#b0aba2`, koyu nötr asfalt `#626762`, soluk beyaz mevcut yol çizgileri `#d5d7d1`. Palet `exteriorSite.ts::exteriorPalette` içinde tek yerde tutulur. Kaldırım yalnız kendi malzemesinde ışıktan bağımsız düz renk kullanır; diğer `Boxes` çağrılarının varsayılan malzemesi değişmez. Depo zemini ve çevre kapalı arka planı değiştirilmez. Açıktan koyuya depo → avlu → kaldırım → çim → yol sırası hedeflenir. Yeni doku/desen veya geometri eklenmez. [Güncel kontrol](../archive/validation/c5/visualize-v6-palette-2026-11-17.md).
 
 
-18 Kasım 2026 [performans çalışması](../validation/c5/performance-2026-11-18.md), kaynak/TF, FM/SQLite, ürün yayını ve Chrome gecikmesini ayrı ölçer. Üç robotlu görev ve görev sonrası park dönüşü ayrı kabul adımlarıdır; tamamlanmış taşıma, güvenli park dönüşü kanıtı sayılmaz. Nav2 composition yalnız bu kayıttaki kontrollü karşılaştırmanın sonucuyla değerlendirilir. V1–V6 sunumu ve TF STALE algılaması bu çalışmada değiştirilmez.
+18 Kasım 2026 [performans çalışması](../archive/validation/c5/performance-2026-11-18.md), kaynak/TF, FM/SQLite, ürün yayını ve Chrome gecikmesini ayrı ölçer. Üç robotlu görev ve görev sonrası park dönüşü ayrı kabul adımlarıdır; tamamlanmış taşıma, güvenli park dönüşü kanıtı sayılmaz. Nav2 composition yalnız bu kayıttaki kontrollü karşılaştırmanın sonucuyla değerlendirilir. V1–V6 sunumu ve TF STALE algılaması bu çalışmada değiştirilmez.
 
 ## Genel görünüm yerleşimi ve yer adlı görev seçici — 3 Aralık 2026
 

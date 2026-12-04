@@ -2,8 +2,8 @@
 
 15 Kasım 2026 · `main` worktree. **PARTIAL / test-only**: ürün hareket kabulü değildir.
 Dayanak: [B6B.2](c5-b6b2-traffic-permit-protocol.md), [B6B.3](c5-b6b3-traffic-motion-gate.md),
-[B6B.4](c5-b6b4-single-velocity-output.md), [B6B.5](../validation/c5/c5-b6b5-watchdog-2026-11-15.md).
-[Doğrulama ve sınırlar](../validation/c5/c5-b6b6-authorization-2026-11-15.md).
+[B6B.4](c5-b6b4-single-velocity-output.md), [B6B.5](../archive/validation/c5/c5-b6b5-watchdog-2026-11-15.md).
+[Doğrulama ve sınırlar](../archive/validation/c5/c5-b6b6-authorization-2026-11-15.md).
 
 ## Güven sınırı ve seçenekler
 

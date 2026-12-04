@@ -353,7 +353,7 @@ ROS 2, Gazebo veya çalışan panel gerektiren testler düz host'ta atlanır; at
 
 ## Testler ve doğrulama
 
-Her aşamanın komutları, ham kanıtı ve sınırları tarihli raporlarda [docs/validation](docs/validation/README.md) altındadır. Öne çıkanlar:
+Güncel ve nihai kayıtlar, komutları ve sınırlarıyla [docs/validation](docs/validation/README.md) altındadır. Eski aşama raporları ve ham kanıtlar (C1–C4.4, DDS, simülasyon aşamaları, ara C5 ve deneysel trafik koşuları) değiştirilmeden [arşivde](docs/archive/validation/README.md) tutulur. Öne çıkanlar:
 
 - **C4.5;** gerçek Wh ile robot atamasını, batarya telemetri kesintisini, iki robotun aynı dock'u devretmesini ve şarj sonrası gerçek HIGH preemption'ı birleştirdi ([rapor](docs/validation/c4/c4-5-validation-2026-11-06.md)).
 - **FollowPath kaçışı:** canlı Beta–Gamma karşılaşmasında Gamma 0,271 m uzaklaştı, yeniden planladı ve aynı yüklü görevi sıfır Gazebo temasıyla tamamladı ([rapor](docs/validation/c5/followpath-clearance-2026-11-26.md)).
@@ -379,7 +379,7 @@ Bu sonuçlar tarihseldir; bazı başarısız koşular bilerek korunur. AMCL ofse
 
 - [Dokümantasyon haritası](docs/README.md) · [Proje bağlamı](docs/project-context.md) · [Ajan kuralları](AGENTS.md)
 - [Nihai mimari kararlar (PDF)](docs/ROS2_Fleet_Manager_Nihai_Mimari_Kararlar_2026-10-23.pdf) · [Karar kayıtları](docs/decisions/README.md) · [Teknik tasarımlar](docs/design/README.md)
-- [Diyagram kataloğu](docs/diagrams/README.md) · [Doğrulama raporları](docs/validation/README.md) · [Önceki README (v2.x arşivi)](docs/archive/readme-v2.x.md)
+- [Diyagram kataloğu](docs/diagrams/README.md) · [Doğrulama raporları](docs/validation/README.md) · [Arşivlenmiş raporlar](docs/archive/validation/README.md) · [Önceki README (v2.x arşivi)](docs/archive/readme-v2.x.md)
 
 ## Lisans
 

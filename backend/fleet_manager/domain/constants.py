@@ -2,7 +2,7 @@
 
 These definitions strictly adhere to approved architecture decisions:
 - DOC-ARCH-2026-10-23-FINAL (DOC-ARCH Section 6, 7, 9, 11)
-- C3-DEC-01..04 (docs/c3-fleet-manager-decisions-2026-10-24.md)
+- C3-DEC-01..04 (docs/decisions/c3-fleet-manager-decisions-2026-10-24.md)
 - Interfaces: ExecuteTask.action, RobotStatus.msg, ClearRobotError.srv
 """
 

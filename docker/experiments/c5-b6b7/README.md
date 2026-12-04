@@ -1,7 +1,7 @@
 # B6B.7 — Native sıfır komut doğrulama deneyi
 
-18 Kasım 2026. **PARTIAL / test-only.** Ürün hareket izni yoktur. [Aşama raporu](../../../docs/validation/c5/traffic-integration-2026-11-18.md)
-ve [komut eki](../../../docs/validation/c5/traffic-integration-commands-2026-11-18.md)
+18 Kasım 2026. **PARTIAL / test-only.** Ürün hareket izni yoktur. [Aşama raporu](../../../docs/archive/validation/c5/traffic-integration-2026-11-18.md)
+ve [komut eki](../../../docs/archive/validation/c5/traffic-integration-commands-2026-11-18.md)
 gerçek test kapsamını belirler. Varsayılan launcher bu dizini import etmez.
 
 `CMakeLists.txt` B6B.5'in aynı DiffDrive/joint yazıcısını `C5_AUTH_ZERO_ONLY`

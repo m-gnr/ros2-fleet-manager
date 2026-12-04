@@ -3,13 +3,13 @@
 18 Kasım 2026. **PARTIAL.** Kullanıcının bu görevdeki açık isteği üç
 robotun rota/footprint farkındalığını, dar koridor incelemesini ve izole canlı
 testleri kapsar. Bu kayıt fiziksel güvenlik kalifikasyonu veya trafik hareket
-yetkisi vermez. [Yeni koşu ve kabul durumu](../validation/c5/peer-awareness-2026-11-18.md).
+yetkisi vermez. [Yeni koşu ve kabul durumu](../archive/validation/c5/peer-awareness-2026-11-18.md).
 
 ## Mevcut akış ve eksik bağlantılar
 
 FM → ExecuteTask → Executor → NavigateToPose → Nav2 korunur. İstasyon
 rezervasyonu, robotun istasyona giderken geçtiği koridoru rezerve etmez.
-[B6B.1](../validation/c5/c5-b6b1-traffic-core-2026-11-15.md) geometrik çakışma
+[B6B.1](../archive/validation/c5/c5-b6b1-traffic-core-2026-11-15.md) geometrik çakışma
 çekirdeği ve [B6B.2](c5-b6b2-traffic-permit-protocol.md) protokolü vardır.
 Hareket yetkileri kapalıdır; kalifiye fiziksel release yoktur. Bu sınırlar
 değiştirilmez. Ayrı trafik zamanlayıcısı veya cmd_vel üreticisi eklenmez.
@@ -97,7 +97,7 @@ bekleme kontrolü yerine `tf2::BufferCore` üzerinden doğrudan beklemesiz looku
 kullanıldı. Tam ölçüm damgası, kaynak/alım yaşı ve yanlış frame denetimleri
 değişmedi; dedicated thread varmış gibi bayrak ayarlanmadı. On native peer
 testi yeniden geçti; yeni hareketsiz üç robotlu koşuda önceki TF thread
-uyarısı görülmedi. [Yeni kapsam](../validation/c5/traffic-integration-2026-11-18.md)
+uyarısı görülmedi. [Yeni kapsam](../archive/validation/c5/traffic-integration-2026-11-18.md)
 önceki taşıma/park sonuçlarının yeniden koşulduğu anlamına gelmez.
 
 Native testler aynı C++ katmanını ve gerçek ROS callback'ini dünya/actuator

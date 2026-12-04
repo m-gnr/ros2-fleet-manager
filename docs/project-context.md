@@ -1,18 +1,18 @@
 # Kalıcı proje bağlamı
 
-> **Güncellik notu (24 Ekim 2026):** Aşağıdaki tarihsel hükümler korunur. [Nihai mimari kararların](ROS2_Fleet_Manager_Nihai_Mimari_Kararlar_2026-10-23.md#3-mimari-kaynak-önceliği-ve-çelişki-çözümleri) açık çözümleri geçerlidir: üç servisli hedef onaylıdır; canlı uçtan uca doğrulama ayrı durumdur. Wh enerji modeli, ExecuteTask yürütücüsü ve tek filo dosyası kararları eski çelişen hükümleri değiştirir. [C2 karar kaydında](c2-executor-decisions-2026-10-24.md) `RobotStatus` faz alanı, `ExecuteTask` öncelik sabitleri ve iki aşamalı test stratejisi karara bağlanmıştır. [C3 karar kaydında](c3-fleet-manager-decisions-2026-10-24.md) `RobotStatus` stale süresi (2.0 sn), iletişim kesintisinde otomatik FAILED yasağı ve operatör uyarısı, Nav2 mesafesi eşitliğinde en uzun süredir IDLE olan robot seçimi ve başlamamış görevlerde aging uygulanmaması karara bağlanmıştır. Bu not kaynak önceliğini veya eski kaydın onay kapsamını değiştirmez.
+> **Güncellik notu (24 Ekim 2026):** Aşağıdaki tarihsel hükümler korunur. [Nihai mimari kararların](ROS2_Fleet_Manager_Nihai_Mimari_Kararlar_2026-10-23.md#3-mimari-kaynak-önceliği-ve-çelişki-çözümleri) açık çözümleri geçerlidir: üç servisli hedef onaylıdır; canlı uçtan uca doğrulama ayrı durumdur. Wh enerji modeli, ExecuteTask yürütücüsü ve tek filo dosyası kararları eski çelişen hükümleri değiştirir. [C2 karar kaydında](archive/redirects/c2-executor-decisions-2026-10-24.md) `RobotStatus` faz alanı, `ExecuteTask` öncelik sabitleri ve iki aşamalı test stratejisi karara bağlanmıştır. [C3 karar kaydında](archive/redirects/c3-fleet-manager-decisions-2026-10-24.md) `RobotStatus` stale süresi (2.0 sn), iletişim kesintisinde otomatik FAILED yasağı ve operatör uyarısı, Nav2 mesafesi eşitliğinde en uzun süredir IDLE olan robot seçimi ve başlamamış görevlerde aging uygulanmaması karara bağlanmıştır. Bu not kaynak önceliğini veya eski kaydın onay kapsamını değiştirmez.
 
 Son güncelleme: 23 Ekim 2026. Kullanıcı, Karar 08 ve gönderdiği notların unutulmamasını açıkça istedi. Bu kayıt kaynakların yerine geçen tam bir mimari şartname değildir; ilgili ayrıntılar kaynak PDF'den doğrulanmalıdır.
 
 ## Kaynaklar ve öncelik
 
-- Öncelik zinciri: kullanıcının sonraki açık talimatları → konuya ilişkin onaylı kararlar ve [onaylı v2.3 geçiş kaydı](architecture-v2.3-transition.md) → Revize Karar 08'in ilgili hükümleri → çelişmediği ölçüde eski v2.x belgeleri/README/notlar. Onaylanmış politika ile teknik öneri ayrımı korunur.
-- Eski v2.x taşıma akışı bu konuda geçersizdir: Fleet Manager'ın doğrudan NavigateToPose gönderdiği akış yerine [v2.3 geçiş kaydındaki](architecture-v2.3-transition.md) Fleet Manager → ExecuteTask → robot yürütücüsü → Nav2 akışı esas alınır.
+- Öncelik zinciri: kullanıcının sonraki açık talimatları → konuya ilişkin onaylı kararlar ve [onaylı v2.3 geçiş kaydı](archive/redirects/architecture-v2.3-transition.md) → Revize Karar 08'in ilgili hükümleri → çelişmediği ölçüde eski v2.x belgeleri/README/notlar. Onaylanmış politika ile teknik öneri ayrımı korunur.
+- Eski v2.x taşıma akışı bu konuda geçersizdir: Fleet Manager'ın doğrudan NavigateToPose gönderdiği akış yerine [v2.3 geçiş kaydındaki](archive/redirects/architecture-v2.3-transition.md) Fleet Manager → ExecuteTask → robot yürütücüsü → Nav2 akışı esas alınır.
 - Kullanıcı 22 Ekim 2026 tarihinde v2.3 geçiş kaydını onayladı; Docker yerleşimini onaylamadı. Açık hata yolları ve Docker/Apply kararları kayıt içinde listelenir. Docker onayı DDS mesaj alma testi kanıtıyla ayrı bir kayıtta ele alınacaktır.
 - [Dar kapsamlı Docker yerleşimi karar taslağı](docker-placement-decision.md): yalnız iki container arasında belirtilen koşullarda DDS mesaj alımı için kullanıcı onayı bekleniyor; üç servisli yerleşim hâlâ öneridir.
 - Kişisel notların korunması kullanıcının açık talimatıdır. Burada “Revize Karar 08” adıyla anılan PDF mimari referanstır; koruma talimatının kaynağıyla aynı şey olduğu varsayılmaz.
 
-- Depo içindeki güncel PDF: `docs/ROS2_Fleet_Manager_Karar_08_Revize_v1_0.pdf`. [v2.3 geçiş kaydı](architecture-v2.3-transition.md), eski doğrudan Nav2 taşıma akışının yerine ExecuteTask/yürütücü yönünü ve henüz doğrulanmamış Docker/Apply noktalarını açıklar. Bu kayıt bütün belge setinin yeni onayı değildir.
+- Depo içindeki güncel PDF: `docs/ROS2_Fleet_Manager_Karar_08_Revize_v1_0.pdf`. [v2.3 geçiş kaydı](archive/redirects/architecture-v2.3-transition.md), eski doğrudan Nav2 taşıma akışının yerine ExecuteTask/yürütücü yönünü ve henüz doğrulanmamış Docker/Apply noktalarını açıklar. Bu kayıt bütün belge setinin yeni onayı değildir.
 
 - Güncel mimari referans: `/Users/murat/Desktop/ros2-fleet-manager-docs/ROS2_Fleet_Manager_Karar_08_Revize_v1_0.pdf` (29 sayfa). Revize Karar 08; belgenin bütünü henüz kilitlenmiş değildir. Onaylı politikalar, teknik öneriler ve açık kararlar belgede ayrıdır.
 - İncelenen kişisel notlar: `/Users/murat/Desktop/ros2-fleet-manager-docs/notes_1.pdf` (9 sayfa). Mimari çizimler ve önceki alternatifler içerir. Karar 08 ile çelişen eski notlar yeni politika onayı değildir.
@@ -20,7 +20,7 @@ Son güncelleme: 23 Ekim 2026. Kullanıcı, Karar 08 ve gönderdiği notların u
 
 ## Kullanıcının açık geliştirme tercihleri
 
-- 22 Ekim 2026: Kullanıcı minimal DDS doğrulama ortamı için ROS 2 Humble ve Gazebo Ignition Fortress seçti. Kapsam yalnız simulation → backend mesaj alımıdır; [test kaydı](validation/dds/dds-validation-2026-10-22.md) çalışma kanıtını tutar. Bu seçim Docker yerleşimi onayı veya action/Nav2 doğrulaması değildir.
+- 22 Ekim 2026: Kullanıcı minimal DDS doğrulama ortamı için ROS 2 Humble ve Gazebo Ignition Fortress seçti. Kapsam yalnız simulation → backend mesaj alımıdır; [test kaydı](archive/validation/dds/dds-validation-2026-10-22.md) çalışma kanıtını tutar. Bu seçim Docker yerleşimi onayı veya action/Nav2 doğrulaması değildir.
 
 - Gazebo headless çalışacak; Gazebo görüntüsü web'e aktarılmayacak.
 - GUI React + Konva ile geliştirilecek; ROS ve GUI geliştirmesi birlikte ilerleyecek.
@@ -53,6 +53,6 @@ Son güncelleme: 23 Ekim 2026. Kullanıcı, Karar 08 ve gönderdiği notların u
 
 ## Önerilen ilk kilometre taşı
 
-23 Ekim 2026: Minimal iki-container DDS mesaj alma testi geçti; kanıt ve doğrulanmamış kapsam [test kaydında](validation/dds/dds-validation-2026-10-22.md). Bu sonuç Docker yerleşimi onayı değildir.
+23 Ekim 2026: Minimal iki-container DDS mesaj alma testi geçti; kanıt ve doğrulanmamış kapsam [test kaydında](archive/validation/dds/dds-validation-2026-10-22.md). Bu sonuç Docker yerleşimi onayı değildir.
 
 Headless Gazebo'da tek robotun konumunu WebSocket üzerinden Konva'da gösterme ve panelden gönderilen hedefe hareketini izleme. Ardından ExecuteTask pickup/dropoff ve ikinci robot. Bu bir geliştirme önerisidir; tamamlanmış uygulama değildir. İnceleme sırasında depo ağırlıkla dokümantasyon ve boş uygulama klasörlerinden oluşuyordu.

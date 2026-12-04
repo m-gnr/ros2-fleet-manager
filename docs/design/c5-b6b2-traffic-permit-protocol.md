@@ -65,7 +65,7 @@ ve hareketli duruş zarfı **UNVERIFIED / T3B bağımlılığıdır**. Hold/resu
 fiziksel release ve hareketli trafik koordinasyonu tamamlanmamıştır.
 PeerRobotLayer ve LiDAR değişmedi. Varsayılan demo entegrasyonu kapalıdır.
 
-[T3A test/kanıt raporu](../validation/c5/c5-t3a-native-permit-2026-11-18.md)
+[T3A test/kanıt raporu](../archive/validation/c5/c5-t3a-native-permit-2026-11-18.md)
 · [Mermaid](../diagrams/src/traffic-live-permit-zero.mmd)
 · [SVG](../diagrams/svg/traffic-live-permit-zero.svg).
 
@@ -122,7 +122,7 @@ reddidir. DDS/SROS yayıncı kimlik doğrulaması, native canlı permit uygulama
 sağlık/stop zarfı ve hold/resume T3–T5 bağımlılıklarıdır. Context token/Path
 hash'i kriptografik yayıncı kimliği veya fiziksel kanıt değildir.
 
-[T2 test ve canlı kanıt kaydı](../validation/c5/c5-t2-product-child-2026-11-18.md)
+[T2 test ve canlı kanıt kaydı](../archive/validation/c5/c5-t2-product-child-2026-11-18.md)
 · [Mermaid](../diagrams/src/traffic-product-child.mmd)
 · [SVG](../diagrams/svg/traffic-product-child.svg).
 
@@ -130,7 +130,7 @@ hash'i kriptografik yayıncı kimliği veya fiziksel kanıt değildir.
 
 15 Kasım 2026. **IMPLEMENTED / DOĞRULANDI:** hareket kapalı, hedefli fake action/service ve consumer/SQLite kapsamı. **PLANNED / UNVERIFIED:** gerçek local boundary interlock, actuator fail-safe, kalifiye applied/retire kanıtı ve fiziksel release. Bu uygulama yeni ürün hareket yetkisi veya mimarinin tamamına onay değildir.
 
-Dayanak: [B6A.1](../validation/c5/c5-b6a-1-warehouse-traffic-architecture-2026-11-15.md), [B6B.0](../validation/c5/c5-b6b0-followpath-spike-2026-11-15.md), [B6B.1](../validation/c5/c5-b6b1-traffic-core-2026-11-15.md), [Outbox](c3-2-sqlite-outbox.md). [Doğrulama](../validation/c5/c5-b6b2-traffic-protocol-2026-11-15.md), [Mermaid kaynak](../diagrams/src/traffic-permit-protocol.mmd), [türetilmiş SVG](../diagrams/svg/traffic-permit-protocol.svg).
+Dayanak: [B6A.1](../validation/c5/c5-b6a-1-warehouse-traffic-architecture-2026-11-15.md), [B6B.0](../validation/c5/c5-b6b0-followpath-spike-2026-11-15.md), [B6B.1](../archive/validation/c5/c5-b6b1-traffic-core-2026-11-15.md), [Outbox](c3-2-sqlite-outbox.md). [Doğrulama](../archive/validation/c5/c5-b6b2-traffic-protocol-2026-11-15.md), [Mermaid kaynak](../diagrams/src/traffic-permit-protocol.mmd), [türetilmiş SVG](../diagrams/svg/traffic-permit-protocol.svg).
 
 ## Seçim ve konfigürasyon sınırı
 
@@ -173,6 +173,6 @@ rezervasyon kimliğiyle eşleyen **yetkisiz gözlem kaydı** tutabilir. Gerçek 
 ClientGoalHandle/tip/endpoint adaptörü ve terminal kimlik fence'i vardır.
 Bu kayıt APPLIED ACK, fiziksel duruş veya release değildir; `send` hâlâ daima
 False döner. Varsayılan Executor akışı bu gözlem API'sini çağırmaz.
-[Yeni doğrulama ve sınırlar](../validation/c5/traffic-integration-2026-11-18.md).
+[Yeni doğrulama ve sınırlar](../archive/validation/c5/traffic-integration-2026-11-18.md).
 
 **ÖNERİ:** hareket kapalı kalarak, permit kimliği/path/child bağını gerçekten yerel sınır uygulayıcısına atomik kuran ve revoke/retire durumunu okuyan producer sözleşmesini doğrulamak. Fake ACK yerine bu producer'ın uygulanmış kimlik kanıtını göstermek gerekir. Fiziksel hareket açmak ayrıca actuator fail-safe, gerçek path yürütmesi ve kalifiye release için bağımsız kabul gerektirir.

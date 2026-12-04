@@ -13,7 +13,7 @@
 - [C2 kararları](c2-executor-decisions-2026-10-24.md), özellikle bölüm 2 ve 3.2; [C3 kararları](c3-fleet-manager-decisions-2026-10-24.md); [C3.2 sözleşmesi](../design/c3-2-sqlite-outbox.md).
 - Mevcut plan: 24 Ekim 2026 tarihli [C3.3 entegrasyon planı hazırla](codex://threads/01a16e5b-7059-7122-bf4b-195be9737824) sohbetindeki teknik plan. Plan depoda ayrı dosya değildir. Modül isimleri ve bu kayıtla seçilmeyen seçenekleri **ÖNERİ** olarak kalır.
 
-İncelenen depo tabanı `d61e304` commit'idir. C1–C3.2 kodu vardır; eski belgelerdeki boş uygulama dizini ifadeleri bu tabanın güncel durumu değildir. [C3.2 doğrulama raporu](../validation/c3/c3-2-validation-2026-10-24.md) 174 geçen ve ROS gerektirdiği için 10 atlanan testi bildirir. Bunlar tarihsel kanıttır; bu dokümantasyon çalışmasında yeniden çalıştırılmadı ve C3.3 başarısı sayılmaz.
+İncelenen depo tabanı `d61e304` commit'idir. C1–C3.2 kodu vardır; eski belgelerdeki boş uygulama dizini ifadeleri bu tabanın güncel durumu değildir. [C3.2 doğrulama raporu](../archive/validation/c3/c3-2-validation-2026-10-24.md) 174 geçen ve ROS gerektirdiği için 10 atlanan testi bildirir. Bunlar tarihsel kanıttır; bu dokümantasyon çalışmasında yeniden çalıştırılmadı ve C3.3 başarısı sayılmaz.
 
 Mevcut `RobotStatus.msg` kaynak sıra/oturum alanlarını içermez. Consumer sıra denetimini iç zarf üzerinden yapar; ROS adaptörü henüz yoktur. Outbox `SENT` soyut göndericinin döndüğünü bildirir; Executor kabulü veya görev sonucu değildir. Bu sınırlar aşağıdaki kararlarla uygulamada giderilecek, bu kayıtla giderilmiş sayılmayacaktır.
 

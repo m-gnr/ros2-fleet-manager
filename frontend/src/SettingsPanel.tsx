@@ -1,6 +1,6 @@
 import {
   Activity, BatteryCharging, Bot, Box, CircleCheck, ClipboardList, DoorOpen, Focus, Grid3x3, Info, Languages, LayoutDashboard,
-  LayoutList, Laptop, Moon, Monitor, Network, Palette, Pause, PlugZap, RotateCcw, Route, Save, Settings as SettingsIcon, Spline, Sun, Tag,
+  LayoutList, Laptop, Moon, Monitor, Network, Palette, Pause, PlugZap, RotateCcw, Route, Save, Settings as SettingsIcon, Spline, Sun, Tag, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -17,7 +17,7 @@ type Feature = "on" | "off" | "silent" | "unknown";
 const tabIcons: { id: Settings["startTab"]; label: MessageKey; icon: LucideIcon }[] = [
   { id: "summary", label: "Genel görünüm", icon: LayoutDashboard }, { id: "tasks", label: "Görevler", icon: ClipboardList },
   { id: "robots", label: "Robotlar", icon: Bot }, { id: "stations", label: "İstasyonlar", icon: PlugZap },
-  { id: "system", label: "Sistem", icon: Activity }, { id: "ros", label: "ROS", icon: Network },
+  { id: "system", label: "Sistem", icon: Activity }, { id: "ros", label: "ROS", icon: Network }, { id: "setup", label: "Kurulum", icon: Wrench },
   { id: "settings", label: "Ayarlar", icon: SettingsIcon },
 ];
 

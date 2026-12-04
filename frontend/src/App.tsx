@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Activity, BatteryCharging, Bot, ClipboardList, Ellipsis, FlaskConical, LayoutDashboard,
-  LockKeyhole, LockKeyholeOpen, Network, PlugZap, RefreshCw, RotateCw, Settings, WifiOff,
+  LockKeyhole, LockKeyholeOpen, Network, PlugZap, RefreshCw, RotateCw, Settings, WifiOff, Wrench,
 } from "lucide-react";
 import { EmptyState, RobotDetails, RobotList, RobotTiles, StationOverview, TaskList } from "./Operations";
 import { ActiveTasks, FleetStats, RecentResults, StationStrip } from "./Overview";
@@ -13,6 +13,7 @@ import { StationsPanel } from "./StationsPanel";
 import { SystemPanel } from "./SystemPanel";
 import { RosPanel } from "./RosPanel";
 import { SettingsPanel } from "./SettingsPanel";
+import { SetupPanel } from "./SetupPanel";
 import { applyDocumentSettings, getSettings, useSettings } from "./settings";
 import { TasksPanel } from "./TasksPanel";
 import { useFleet, type Connection } from "./useFleet";
@@ -35,6 +36,7 @@ const sideTabs = [
   { id: "stations", label: "İstasyonlar", icon: PlugZap },
   { id: "system", label: "Sistem", icon: Activity },
   { id: "ros", label: "ROS", icon: Network },
+  { id: "setup", label: "Kurulum", icon: Wrench },
   { id: "settings", label: "Ayarlar", icon: Settings },
 ] as const;
 type SideTab = (typeof sideTabs)[number]["id"];
@@ -179,6 +181,7 @@ export default function App() {
               onOpen={setStationId} onBack={() => setStationId(undefined)} onRobot={showRobot} />
             : sideTab === "system" ? <SystemPanel fleet={fleet} connection={connection} link={link} scene={scene} />
             : sideTab === "ros" ? <RosPanel robotIds={robotIds} selected={activeId} />
+            : sideTab === "setup" ? <SetupPanel fleet={fleet} layout={catalog?.layout} />
             : <SettingsPanel fleet={fleet} taskIngress={!!catalog?.enabled} />}
         </aside>
       </div>}

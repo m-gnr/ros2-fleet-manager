@@ -6,7 +6,7 @@ import { z } from "zod";
  * Fleet Manager, the fleet config or another browser. Invalid or older stored values fall back to defaults.
  */
 export const SETTINGS_KEY = "fleet-c5-settings";
-export const sideTabIds = ["summary", "tasks", "robots", "stations", "system", "ros", "settings"] as const;
+export const sideTabIds = ["summary", "tasks", "robots", "stations", "system", "ros", "setup", "settings"] as const;
 
 const schema = z.object({
   version: z.literal(1),

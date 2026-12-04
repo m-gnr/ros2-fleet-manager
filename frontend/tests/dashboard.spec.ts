@@ -1258,7 +1258,7 @@ test("opens robots in the robots tab with their task results, from a tile or the
     task_counts: { total: 8, queued: 0, active: 1 } })));
   await page.goto("/");
   const tabs = page.getByRole("tablist", { name: "Panel sekmeleri" });
-  await expect(tabs.getByRole("tab")).toHaveText(["", "", "", "", "", "", ""]);
+  await expect(tabs.getByRole("tab")).toHaveText(["", "", "", "", "", "", "", ""]);
   await expect(page.locator(".connection.connected")).toBeVisible();
   await tabs.getByRole("tab", { name: "Robotlar" }).click();
   const panel = page.getByRole("region", { name: "Robotlar", exact: true });
@@ -1684,7 +1684,7 @@ test("switches the whole panel to English with English number formats, keeps it 
   // The switch applies at once, without a reload.
   await expect(root).toHaveAttribute("lang", "en");
   const tabs = page.getByRole("tablist", { name: "Panel tabs" });
-  for (const name of ["Overview", "Tasks", "Robots", "Stations", "System", "ROS", "Settings"]) await expect(tabs.getByRole("tab", { name })).toBeVisible();
+  for (const name of ["Overview", "Tasks", "Robots", "Stations", "System", "ROS", "Setup", "Settings"]) await expect(tabs.getByRole("tab", { name })).toBeVisible();
   const panel = page.getByRole("region", { name: "Settings", exact: true });
   await expect(panel.getByRole("radiogroup", { name: "Interface language" }).getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
   for (const name of ["Language", "Appearance", "3D scene", "Startup", "About"]) await expect(panel.getByRole("region", { name })).toBeVisible();
@@ -1712,5 +1712,100 @@ test("switches the whole panel to English with English number formats, keeps it 
   await expect(root).toHaveAttribute("lang", "tr");
   await expect(page.getByRole("tablist", { name: "Panel sekmeleri" }).getByRole("tab", { name: "Ayarlar" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("region", { name: "Hakkında" })).toContainText("512 KB · 2,2 sn · 2/sn");
+  expect(writes).toEqual([]);
+});
+
+test("drafts a robot from a URDF and a map by drawing or upload, entirely in the browser", async ({ page }) => {
+  const shots = process.env.C5_BROWSER_TEST_DIR ?? "/tmp/fleet-c5-browser-tests";
+  const writes: string[] = [];
+  page.on("request", request => { if (request.method() !== "GET") writes.push(`${request.method()} ${request.url()}`); });
+  let socket!: WebSocketRoute;
+  await feed(page, route => { socket = route; route.send(JSON.stringify(fixture)); });
+  await page.goto("/");
+  await expect.poll(() => !!socket).toBe(true);
+  await page.getByRole("tablist", { name: "Panel sekmeleri" }).getByRole("tab", { name: "Kurulum" }).click();
+  const panel = page.getByRole("region", { name: "Kurulum", exact: true });
+  await expect(panel.getByText("önizleme · gönderilmez")).toBeVisible();
+
+  // Robot: the URDF fills model and footprint; checks gate the draft.
+  await expect(panel.getByLabel("Robot ID")).toHaveValue("robot_delta");
+  await expect(panel.getByLabel("Namespace")).toHaveValue("/robot_delta");
+  const add = panel.getByRole("button", { name: "Taslağa ekle" });
+  await expect(add).toBeDisabled();
+  await expect(panel.getByText("Robot tanımı yüklenmedi")).toBeVisible();
+  await panel.getByLabel("Robot tanımı dosyası").setInputFiles({ name: "broken.urdf", mimeType: "application/xml", buffer: Buffer.from("<robot><link") });
+  await expect(panel.getByRole("alert")).toHaveText("XML okunamadı.");
+  const urdf = `<?xml version="1.0"?><robot name="custom_amr">
+    <link name="base_footprint"/><link name="base_link"><collision><geometry><cylinder radius="0.21" length="0.2"/></geometry></collision></link>
+    <link name="wheel_left"/><joint name="base_joint" type="fixed"><parent link="base_footprint"/><child link="base_link"/></joint>
+    <joint name="wheel_left_joint" type="continuous"><parent link="base_link"/><child link="wheel_left"/></joint></robot>`;
+  await panel.getByLabel("Robot tanımı dosyası").setInputFiles({ name: "custom_amr.urdf", mimeType: "application/xml", buffer: Buffer.from(urdf) });
+  await expect(panel.getByText("3 link · 2 joint · kök base_footprint")).toBeVisible();
+  await expect(panel.getByLabel("Model")).toHaveValue("custom_amr");
+  await expect(panel.getByLabel(/Ayak izi yarıçapı/)).toHaveValue("0,21");
+  await panel.getByLabel("Başlangıç x", { exact: true }).fill("0,4");
+  await panel.getByLabel("Başlangıç y", { exact: true }).fill("−7,8");
+  await panel.getByLabel("Batarya kapasitesi").fill("90");
+  await expect(panel.getByRole("img", { name: /taslak robot robot_delta 0,4, -7,8 m/ })).toBeVisible();
+  await expect(panel.getByText("Depo sınırları içinde")).toBeVisible();
+  await panel.getByRole("button", { name: "YAML" }).click();
+  await expect(panel.getByLabel("YAML önizlemesi")).toContainText("model: custom_amr");
+  await expect(panel.getByLabel("YAML önizlemesi")).toContainText("footprint_radius: 0.210");
+  await page.screenshot({ path: `${shots}/setup-robot.png` });
+  await expect(add).toBeEnabled();
+  await add.click();
+  const drafts = panel.getByRole("region", { name: "Taslak robotlar" });
+  await expect(drafts.getByRole("listitem")).toHaveCount(1);
+  await expect(drafts).toContainText("robot_delta");
+  await expect(panel.getByLabel("Robot ID")).toHaveValue("robot_epsilon");
+  // A taken ID blocks the draft.
+  await panel.getByLabel("Robot ID").fill("robot_alpha");
+  await expect(panel.getByText("Bu ID filoda veya taslakta var")).toBeVisible();
+
+  // Map, draw: painting changes the marker count in the output.
+  await panel.getByRole("radiogroup", { name: "Kurulum görünümü" }).getByRole("radio", { name: "Harita" }).click();
+  await expect(panel.getByTestId("map-yaml")).toContainText("image: depo_yeni.pgm");
+  await expect(panel.getByTestId("map-yaml")).toContainText("origin: [-15, -9, 0]");
+  await panel.getByRole("radiogroup", { name: "Çizim aracı" }).getByRole("radio", { name: "Şarj" }).click();
+  const canvas = panel.getByTestId("draw-canvas");
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + box.height - 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y + box.height - 10, { steps: 6 });
+  await page.mouse.up();
+  await expect(panel.getByTestId("map-yaml")).toContainText(/# markers: charging [1-9]\d*, parking 0, transfer 0/);
+  await panel.getByRole("button", { name: "Taslak kaydet" }).click();
+  await expect(panel.getByRole("region", { name: "Taslak haritalar" }).getByRole("listitem")).toHaveCount(1);
+  await page.screenshot({ path: `${shots}/setup-map-draw.png` });
+
+  // Map, upload: a binary PGM plus its YAML; markers sit on the locked map.
+  await panel.getByRole("radiogroup", { name: "Harita kaynağı" }).getByRole("radio", { name: "Yükle" }).click();
+  const width = 40, height = 20;
+  const pixels = Buffer.alloc(width * height, 254);
+  for (let x = 0; x < width; x++) { pixels[x] = 0; pixels[(height - 1) * width + x] = 0; }
+  const pgm = Buffer.concat([Buffer.from(`P5\n# test\n${width} ${height}\n255\n`), pixels]);
+  const yaml = "image: hall.pgm\nresolution: 0.25\norigin: [-5.0, -2.5, 0.0]\noccupied_thresh: 0.65\nfree_thresh: 0.196\nnegate: 0\n";
+  await panel.getByLabel("Harita dosyaları").setInputFiles([
+    { name: "hall.pgm", mimeType: "image/x-portable-graymap", buffer: pgm },
+    { name: "hall.yaml", mimeType: "application/x-yaml", buffer: Buffer.from(yaml) },
+  ]);
+  await expect(panel.getByText("10 × 5 m · origin -5, -2,5 · dolu %10")).toBeVisible();
+  const map = panel.getByTestId("upload-canvas");
+  const area = (await map.boundingBox())!;
+  await map.click({ position: { x: area.width / 2, y: area.height / 2 } });
+  await expect(panel.getByRole("img", { name: "Yüklenen harita; 1 işaret" })).toBeVisible();
+  await expect(panel.getByTestId("map-yaml")).toContainText("resolution: 0.25");
+  await expect(panel.getByTestId("map-yaml")).toContainText("# markers: charging 1, parking 0, transfer 0");
+  await page.screenshot({ path: `${shots}/setup-map-upload.png` });
+  await panel.getByLabel("Harita dosyaları").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+  await expect(panel.getByRole("alert")).toHaveText("Desteklenmeyen dosya: notes.txt");
+
+  // Drafts survive a tab switch but not a reload, and nothing is ever sent.
+  await page.getByRole("tablist", { name: "Panel sekmeleri" }).getByRole("tab", { name: "Sistem" }).click();
+  await page.getByRole("tablist", { name: "Panel sekmeleri" }).getByRole("tab", { name: "Kurulum" }).click();
+  await expect(panel.getByRole("region", { name: "Taslak robotlar" }).getByRole("listitem")).toHaveCount(1);
+  await page.reload();
+  await page.getByRole("tablist", { name: "Panel sekmeleri" }).getByRole("tab", { name: "Kurulum" }).click();
+  await expect(panel.getByRole("region", { name: "Taslak robotlar" }).getByRole("listitem")).toHaveCount(0);
   expect(writes).toEqual([]);
 });

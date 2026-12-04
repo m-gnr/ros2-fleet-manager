@@ -1,11 +1,12 @@
 import type { Pose, Reliability, Robot } from "./fleet";
+import { locale, localized, t } from "./i18n";
 
-export const reliabilityLabel: Record<Reliability, string> = {
+export const reliabilityLabel: Record<Reliability, string> = localized({
   LIVE: "Canlı", STALE: "Bayat veri", NO_DATA: "Veri bekleniyor", BLOCKED: "Oturum blokeli",
   UNAVAILABLE: "Kullanılamıyor",
-};
+});
 
-export const labels: Record<string, string> = {
+export const labels: Record<string, string> = localized({
   IDLE: "Boşta", EXECUTING_TASK: "Görevde", CHARGING: "Şarj oluyor",
   RETURNING_TO_CHARGE: "Şarja gidiyor", RETURNING_TO_PARK: "Parka gidiyor", ERROR: "Hata",
   NOT_CHARGING: "Şarj olmuyor", UNAVAILABLE: "Kullanılamıyor", NOT_APPLICABLE: "Uygulanmaz",
@@ -14,25 +15,29 @@ export const labels: Record<string, string> = {
   QUEUED: "Kuyrukta", ASSIGNED: "Atandı", EXECUTING: "Yürütülüyor", COMPLETED: "Tamamlandı",
   FAILED: "Başarısız", PREEMPTED: "Kesildi", CANCELED: "İptal edildi",
   HIGH: "Yüksek", MEDIUM: "Orta", LOW: "Düşük",
-};
+});
 
 export const displayNumber = (value: number, maximumFractionDigits = 1) =>
-  value.toLocaleString("tr-TR", { maximumFractionDigits });
+  value.toLocaleString(locale(), { maximumFractionDigits });
+
+/** SoC and other percentages: Turkish writes the sign first (%80), English after (80%). */
+export const percentLabel = (value: number, maximumFractionDigits = 1) =>
+  locale() === "tr-TR" ? `%${displayNumber(value, maximumFractionDigits)}` : `${displayNumber(value, maximumFractionDigits)}%`;
 
 export function poseLabel(pose: Pose | null) {
-  return pose ? `${displayNumber(pose.x, 2)}, ${displayNumber(pose.y, 2)} m · ${pose.frame_id}` : "Kullanılamıyor";
+  return pose ? `${displayNumber(pose.x, 2)}, ${displayNumber(pose.y, 2)} m · ${pose.frame_id}` : t("Kullanılamıyor");
 }
 
 export function simTime(value: string | null) {
-  if (value === null) return "Ölçüm yok";
+  if (value === null) return t("Ölçüm yok");
   const ns = BigInt(value);
-  return `${ns / 1000000000n},${(ns % 1000000000n / 1000000n).toString().padStart(3, "0")} sn · ROS zamanı`;
+  return t("{s} sn · ROS zamanı", { s: `${ns / 1000000000n}${locale() === "tr-TR" ? "," : "."}${(ns % 1000000000n / 1000000n).toString().padStart(3, "0")}` });
 }
 
 export function telemetryAge(age: number | null, reliability: Reliability) {
-  if (reliability === "STALE") return "Veri eski";
-  if (reliability !== "LIVE" || age === null) return reliability === "BLOCKED" ? "Oturum blokeli" : "Ölçüm yok";
-  return age < 1 ? "Az önce" : `${displayNumber(Math.floor(age), 0)} sn önce`;
+  if (reliability === "STALE") return t("Veri eski");
+  if (reliability !== "LIVE" || age === null) return reliability === "BLOCKED" ? t("Oturum blokeli") : t("Ölçüm yok");
+  return age < 1 ? t("Az önce") : t("{n} sn önce", { n: displayNumber(Math.floor(age), 0) });
 }
 
 export function robotReliability(robot: Robot, connected: boolean): Reliability {
@@ -54,9 +59,9 @@ export function durationLabel(seconds: number | null) {
   if (seconds === null) return "—";
   const total = Math.round(seconds);
   const h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
-  if (h) return `${h} sa ${String(m).padStart(2, "0")} dk`;
-  if (m) return `${m} dk ${String(s).padStart(2, "0")} sn`;
-  return `${s} sn`;
+  if (h) return t("{h} sa {m} dk", { h, m: String(m).padStart(2, "0") });
+  if (m) return t("{m} dk {s} sn", { m, s: String(s).padStart(2, "0") });
+  return t("{s} sn", { s });
 }
 
 /** Waiting (created → first assignment), execution (latest assignment → result) and total spans. */

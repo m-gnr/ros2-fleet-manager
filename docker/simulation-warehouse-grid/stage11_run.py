@@ -61,9 +61,10 @@ def main():
         launch('scene',[sys.executable,'fleet-visualizer/bridge/run.py','--fleet',str(args.profile),
                         '--bind','127.0.0.1','--port',args.scene_port,'--origin','http://scene','--observed-nav2-plans'])
         launch('manager',[sys.executable,'docker/simulation-warehouse-grid/stage11_runtime.py','--fleet',str(args.profile),
-                          '--database',str(database),'--snapshot','/tmp/stage1/latest.json'])
+                          '--database',str(database),'--snapshot','/tmp/stage1/latest.json','--ros-monitor'])
         launch('api',[sys.executable,'-m','backend.dashboard.api','--fleet',str(args.profile),
                       '--snapshot','/tmp/stage1/latest.json','--task-socket','/tmp/stage1/latest.tasks.sock',
+                      '--ros-socket','/tmp/stage1/latest.ros.sock',
                       '--container-bind','--port',args.api_port,'--origin',args.origin,'--scene-port',args.scene_port])
         while not stop:
             for name, child in children:

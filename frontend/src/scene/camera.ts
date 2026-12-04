@@ -1,13 +1,15 @@
+import { localized } from "../i18n";
+
 export const cameraModes = ['free', 'follow', 'top', 'fit'] as const
 export type CameraMode = typeof cameraModes[number]
 export type CameraCommand = { mode: CameraMode; reset: number; fit?: number }
 
-export const cameraLabels: Record<CameraMode, string> = {
+export const cameraLabels: Record<CameraMode, string> = localized({
   free: 'Serbest',
   follow: 'Robotu takip et',
   top: 'Üstten',
   fit: 'Filoyu kadraja al',
-}
+})
 
 export const warehouseOffset = [0.40, 0.90, 0.94] as const
 export const startOffset = [0.76, 1.05, 0.94] as const

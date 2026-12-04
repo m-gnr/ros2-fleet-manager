@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { z } from "zod";
 import type { Task } from "./fleet";
 import type { GridLayout, MapBounds } from "./scene/gridLayout";
+import { t } from "./i18n";
 
 const traceSchema = z.object({
   task_id: z.string(), robot_id: z.string().nullable(), frame_id: z.literal("map"),
@@ -69,7 +70,7 @@ export function TraceMinimap({ trace, task, layout }: { trace: TaskTrace; task: 
   const start = trace.points[0];
   const pad = 0.5;
   return <WarehouseMinimap layout={layout} points={points}
-    label={`Depo üstten görünüm; robotun izlediği ${trace.points.length} noktalık yol`}>
+    label={t("Depo üstten görünüm; robotun izlediği {n} noktalık yol", { n: trace.points.length })}>
     {({ sx, sy }) => {
       const line = (run: [number, number][]) => run.map(([x, y]) => `${sx(x).toFixed(2)},${sy(y).toFixed(2)}`).join(" ");
       return <>

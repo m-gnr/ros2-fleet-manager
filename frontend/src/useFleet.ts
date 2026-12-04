@@ -4,6 +4,8 @@ import { compareSnapshot, fleetSchema, type Fleet } from "./fleet";
 import { connectFleet, disconnectFleet, expireFleet, initialFleet, receiveFleet } from "./scene/fleet";
 import { createSceneFeed } from "./scene/sceneFeed";
 import { createLinkMonitor } from "./linkMonitor";
+import { displayNumber } from "./presentation";
+import { t } from "./i18n";
 
 export type Connection = "CONNECTING" | "CONNECTED" | "RECONNECTING" | "DISCONNECTED";
 
@@ -47,7 +49,7 @@ export function useFleet() {
       connectionError = setTimeout(() => {
         if (stopped || outageStartedAt === undefined || protocolError) return;
         setConnection("DISCONNECTED");
-        setError("Görev ve rezervasyon verilerine 15 saniyeden uzun süredir erişilemiyor.");
+        setError(t("Görev ve rezervasyon verilerine 15 saniyeden uzun süredir erişilemiyor."));
       }, CONNECTION_ERROR_MS);
     }
 
@@ -88,12 +90,12 @@ export function useFleet() {
       function armWatchdog() {
         clearTimeout(watchdog);
         watchdog = setTimeout(() => {
-          link.outage("silence", "Sunucudan 2,2 sn ses gelmedi");
+          link.outage("silence", t("Sunucudan {n} sn ses gelmedi", { n: displayNumber(SILENCE_MS / 1000, 1) }));
           beginOutage();
           peer.close();
         }, SILENCE_MS);
       }
-      function productUnavailable(text = "Görüntü 2,2 sn gelmedi") {
+      function productUnavailable(text = t("Görüntü {n} sn gelmedi", { n: displayNumber(SILENCE_MS / 1000, 1) })) {
         link.outage("product", text);
         clearTimeout(productWatchdog);
         first = true;
@@ -110,16 +112,16 @@ export function useFleet() {
               armWatchdog();
               return;
             case "product_unavailable":
-              productUnavailable("Ürün verisi kesildi");
+              productUnavailable(t("Ürün verisi kesildi"));
               armWatchdog();
               return;
             case "scene_connected":
               lastScenePacket = performance.now();
-              if (sceneFeed.read().connection !== "CONNECTED") link.log("scene_up", "Sahne bağlantısı kuruldu");
+              if (sceneFeed.read().connection !== "CONNECTED") link.log("scene_up", t("Sahne bağlantısı kuruldu"));
               updateScene(connectFleet(sceneFeed.read()));
               return;
             case "scene_disconnected":
-              link.log("scene_down", "Sahne bağlantısı koptu");
+              link.log("scene_down", t("Sahne bağlantısı koptu"));
               updateScene(disconnectFleet(sceneFeed.read()));
               return;
             case "scene": {
@@ -150,8 +152,8 @@ export function useFleet() {
           productWatchdog = setTimeout(productUnavailable, SILENCE_MS);
           armWatchdog();
         } catch {
-          protocolError = "Filo akışı doğrulanamadı. Yeniden eşitleniyor.";
-          link.log("protocol", "Filo akışı doğrulanamadı");
+          protocolError = t("Filo akışı doğrulanamadı. Yeniden eşitleniyor.");
+          link.log("protocol", t("Filo akışı doğrulanamadı"));
           setError(protocolError);
           peer.close();
         }
@@ -161,7 +163,7 @@ export function useFleet() {
       };
       peer.onclose = () => {
         if (stopped || peer !== socket) return;
-        link.outage("closed", "Bağlantı kapandı");
+        link.outage("closed", t("Bağlantı kapandı"));
         clearTimeout(watchdog);
         clearTimeout(productWatchdog);
         updateScene(disconnectFleet(sceneFeed.read()));

@@ -1,5 +1,8 @@
 # Doğrulama kayıtları
 
+- [C5 İngilizce dil desteği](c5/english-language-2026-12-04.md). Fixture ile tarayıcı testleri; canlı denenmedi.
+- [C5 Ayarlar sekmesi](c5/settings-tab-2026-12-04.md). Fixture ile tarayıcı testi; canlı denenmedi. İngilizce sonradan eklendi (üstteki kayıt).
+- [C5 ROS sekmesi](c5/ros-tab-2026-12-03.md). Birim, API ve fixture tarayıcı testleri; canlı ROS ile doğrulanmadı.
 - [C5 Sistem sekmesi](c5/system-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
 - [C5 İstasyonlar sekmesi](c5/stations-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.
 - [C5 Robotlar sekmesi](c5/robots-tab-2026-12-03.md). Fixture ile tarayıcı testi; kullanıcı canlı denediğini bildirdi, kayıt yok.

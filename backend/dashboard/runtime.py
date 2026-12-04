@@ -1,7 +1,7 @@
 """Run the existing ROS Fleet Manager consumer with catalog tasks and dashboard publication."""
 import argparse
 import asyncio
-from contextlib import closing
+from contextlib import AsyncExitStack, closing
 from pathlib import Path
 import signal
 import sys
@@ -39,7 +39,17 @@ async def run(args, node):
                     await dispatcher.send_one()
                     await asyncio.sleep(.05)
 
-            async with publish_fleet(consumer, args.snapshot, fleet_config=config):
+            async with publish_fleet(consumer, args.snapshot, fleet_config=config), AsyncExitStack() as extras:
+                if args.ros_monitor:
+                    from .ros_monitor import RosMonitor, ros_server
+
+                    # Read-only ROS tab source; no subscription exists until the tab asks for status.
+                    # The optional monitor never stops the Fleet Manager from starting.
+                    try:
+                        await extras.enter_async_context(ros_server(RosMonitor(node, config),
+                                                                    Path(args.snapshot).with_suffix('.ros.sock')))
+                    except OSError as error:
+                        print(f"ROS tab monitor disabled: {error}", file=sys.stderr, flush=True)
                 worker = asyncio.create_task(drive())
                 stopped = asyncio.create_task(stop.wait())
                 try:
@@ -66,6 +76,8 @@ def main():
     parser.add_argument('--fleet', type=Path, required=True)
     parser.add_argument('--database', type=Path, required=True)
     parser.add_argument('--snapshot', type=Path, required=True)
+    parser.add_argument('--ros-monitor', action='store_true',
+                        help='Serve the read-only ROS tab status and echo on <snapshot>.ros.sock')
     args = parser.parse_args()
     # Existing nonempty databases are rejected by FleetEventLoop, preserving scenario reset semantics.
     args.snapshot.parent.mkdir(parents=True, exist_ok=True)

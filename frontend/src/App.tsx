@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Activity, BatteryCharging, Bot, ClipboardList, Ellipsis, FlaskConical, LayoutDashboard,
-  LockKeyhole, LockKeyholeOpen, Network, PlugZap, RefreshCw, RotateCw, WifiOff,
+  LockKeyhole, LockKeyholeOpen, Network, PlugZap, RefreshCw, RotateCw, Settings, WifiOff,
 } from "lucide-react";
 import { EmptyState, RobotDetails, RobotList, RobotTiles, StationOverview, TaskList } from "./Operations";
 import { ActiveTasks, FleetStats, RecentResults, StationStrip } from "./Overview";
@@ -11,9 +11,13 @@ import { TaskComposer, useTaskCatalog } from "./TaskComposer";
 import { RobotsPanel } from "./RobotsPanel";
 import { StationsPanel } from "./StationsPanel";
 import { SystemPanel } from "./SystemPanel";
+import { RosPanel } from "./RosPanel";
+import { SettingsPanel } from "./SettingsPanel";
+import { applyDocumentSettings, getSettings, useSettings } from "./settings";
 import { TasksPanel } from "./TasksPanel";
 import { useFleet, type Connection } from "./useFleet";
 import type { TaskDraft } from "./scene/taskDraft";
+import { locale, localized, t } from "./i18n";
 
 const views = [
   { id: "overview", label: "Genel görünüm", icon: LayoutDashboard },
@@ -30,6 +34,8 @@ const sideTabs = [
   { id: "robots", label: "Robotlar", icon: Bot },
   { id: "stations", label: "İstasyonlar", icon: PlugZap },
   { id: "system", label: "Sistem", icon: Activity },
+  { id: "ros", label: "ROS", icon: Network },
+  { id: "settings", label: "Ayarlar", icon: Settings },
 ] as const;
 type SideTab = (typeof sideTabs)[number]["id"];
 
@@ -42,16 +48,16 @@ function SideTabs({ current, onChange }: { current: SideTab; onChange: (tab: Sid
     onChange(next.id);
     document.getElementById(`side-tab-${next.id}`)?.focus();
   };
-  return <div className="side-tabs" role="tablist" aria-label="Panel sekmeleri">
+  return <div className="side-tabs" role="tablist" aria-label={t("Panel sekmeleri")}>
     {sideTabs.map(({ id, label, icon: Icon }, index) => <button type="button" role="tab" key={id} id={`side-tab-${id}`}
-      aria-selected={current === id} aria-controls="fleet-side" tabIndex={current === id ? 0 : -1} title={label}
-      aria-label={label} onClick={() => onChange(id)} onKeyDown={event => move(event, index)}><Icon size={16} aria-hidden="true" /></button>)}
+      aria-selected={current === id} aria-controls="fleet-side" tabIndex={current === id ? 0 : -1} title={t(label)}
+      aria-label={t(label)} onClick={() => onChange(id)} onKeyDown={event => move(event, index)}><Icon size={16} aria-hidden="true" /></button>)}
   </div>;
 }
 
-const connectionLabels: Record<Connection, string> = {
+const connectionLabels: Record<Connection, string> = localized({
   CONNECTING: "Bağlanıyor", CONNECTED: "Bağlı", RECONNECTING: "Yeniden bağlanıyor", DISCONNECTED: "Bağlantı kesildi",
-};
+});
 
 /** Interim access to the pages that will be redesigned; the overview is the primary screen. */
 function PageMenu({ current }: { current: View["id"] }) {
@@ -67,12 +73,23 @@ function PageMenu({ current }: { current: View["id"] }) {
     return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", close); window.removeEventListener("hashchange", close); };
   }, []);
   return <details className="page-menu" ref={ref}>
-    <summary aria-label="Sayfalar" title="Sayfalar"><Ellipsis size={16} aria-hidden="true" /></summary>
-    <nav aria-label="Operasyon görünümleri">
+    <summary aria-label={t("Sayfalar")} title={t("Sayfalar")}><Ellipsis size={16} aria-hidden="true" /></summary>
+    <nav aria-label={t("Operasyon görünümleri")}>
       {views.map(({ id, label, icon: Icon }) => <a href={`#${id}`} key={id}
-        aria-current={current === id ? "page" : undefined}><Icon size={15} aria-hidden="true" />{label}</a>)}
+        aria-current={current === id ? "page" : undefined}><Icon size={15} aria-hidden="true" />{t(label)}</a>)}
     </nav>
   </details>;
+}
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const change = () => setMatches(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, [query]);
+  return matches;
 }
 
 function activeView() {
@@ -84,7 +101,12 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string>();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [draft, setDraft] = useState<TaskDraft>({});
-  const [sideTab, setSideTab] = useState<SideTab>("summary");
+  // Settings are read once for the opening tab; later changes apply on the next visit.
+  const [sideTab, setSideTab] = useState<SideTab>(() => getSettings().startTab);
+  const settings = useSettings();
+  // Every panel re-renders through App when the language changes.
+  const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
+  useEffect(() => applyDocumentSettings(settings, prefersDark), [settings, prefersDark]);
   const [stationId, setStationId] = useState<string>();
   const { fleet, connection, error, scene, sceneFeed, link, reconnect } = useFleet();
   const connected = connection === "CONNECTED";
@@ -97,8 +119,8 @@ export default function App() {
   const selected = fleet?.robots.find((robot) => robot.robot_id === activeId);
   const selectedTf = activeId ? scene.robots.get(activeId) : undefined;
   const sync = fleet ? new Date(fleet.generated_at_utc) : null;
-  const access = view.id === "stations" ? { label: "SİMÜLASYON TESTİ", icon: FlaskConical }
-    : catalog?.enabled ? { label: "GÖREV GİRİŞİ", icon: LockKeyholeOpen } : { label: "SALT OKUNUR", icon: LockKeyhole };
+  const access = view.id === "stations" ? { label: t("SİMÜLASYON TESTİ"), icon: FlaskConical }
+    : catalog?.enabled ? { label: t("GÖREV GİRİŞİ"), icon: LockKeyholeOpen } : { label: t("SALT OKUNUR"), icon: LockKeyhole };
   const AccessIcon = access.icon;
   // A robot clicked in the scene, an overview tile or the robots list opens its detail in the Robots tab (decision A, 3 Dec 2026).
   const showRobot = (id: string) => { setSelectedId(id); setDetailsOpen(true); setSideTab("robots"); };
@@ -111,15 +133,15 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const brand = <a className="brand" href="#overview" title="Fleet Manager · Filo operasyonları">
+  const brand = <a className="brand" href="#overview" title={t("Fleet Manager · Filo operasyonları")}>
     <span className="brand-mark"><Network size={17} /></span>
     {view.id === "overview" ? <h1 className="sr-only">Fleet Manager</h1> : <span className="sr-only">Fleet Manager</span>}</a>;
   const composer = (onAccepted?: () => void) => <TaskComposer key={catalog?.session} catalog={catalog} fleet={fleet}
     connected={connected} compact draft={draft} onDraft={setDraft} onAccepted={onAccepted} />;
   const status = <div className="top-status">
     <span className="readonly" title={access.label}><AccessIcon size={14} aria-hidden="true" /><span className="sr-only">{access.label}</span></span>
-    <div className="sync" title="Son eşitleme"><RefreshCw size={13} aria-hidden="true" /><span className="sr-only">Son eşitleme</span>
-      <time dateTime={sync?.toISOString()}>{sync ? sync.toLocaleTimeString("tr-TR") : "—"}</time></div>
+    <div className="sync" title={t("Son eşitleme")}><RefreshCw size={13} aria-hidden="true" /><span className="sr-only">{t("Son eşitleme")}</span>
+      <time dateTime={sync?.toISOString()}>{sync ? sync.toLocaleTimeString(locale()) : "—"}</time></div>
     <span className={`connection ${connection.toLowerCase()}`} role="status" title={connectionLabels[connection]}>
       {connected ? <i aria-hidden="true" /> : <WifiOff size={14} aria-hidden="true" />}
       <strong className={connected ? "sr-only" : undefined}>{connectionLabels[connection]}</strong></span>
@@ -128,15 +150,15 @@ export default function App() {
 
   return (
     <div className="shell">
-      <a className="skip-link" href="#workspace">İçeriğe geç</a>
+      <a className="skip-link" href="#workspace">{t("İçeriğe geç")}</a>
       <main id="workspace" tabIndex={-1} className={`workspace ${view.id === "overview" ? "overview" : ""}`}>
       {view.id !== "overview" && <header className="page-bar">{brand}
-        <div className="page-heading"><h1>{view.label}</h1><p>Fleet Manager tarafından yayınlanan yetkili operasyon verileri.</p></div>
+        <div className="page-heading"><h1>{t(view.label)}</h1><p>{t("Fleet Manager tarafından yayınlanan yetkili operasyon verileri.")}</p></div>
         {status}</header>}
 
       {error && <div className="connection-banner" role="alert"><WifiOff size={17} /><span>{error}
-        {fleet && " Görev ve rezervasyon kayıtları son eşitlemeden."}</span>
-        <button type="button" onClick={reconnect}><RotateCw size={15} /> Yeniden bağlan</button></div>}
+        {fleet && ` ${t("Görev ve rezervasyon kayıtları son eşitlemeden.")}`}</span>
+        <button type="button" onClick={reconnect}><RotateCw size={15} /> {t("Yeniden bağlan")}</button></div>}
 
       {view.id === "overview" && <div className="overview-split">
         <ScenePanel fleet={fleet} connected={connected} feed={sceneFeed} view={scene} robotIds={robotIds} selected={activeId} onSelect={showRobot} draft={draft}
@@ -155,7 +177,9 @@ export default function App() {
               onOpen={showRobot} onBack={() => setDetailsOpen(false)} tfRobots={scene.robots} />
             : sideTab === "stations" ? <StationsPanel fleet={fleet} connected={connected} layout={catalog?.layout} selected={stationId}
               onOpen={setStationId} onBack={() => setStationId(undefined)} onRobot={showRobot} />
-            : <SystemPanel fleet={fleet} connection={connection} link={link} scene={scene} />}
+            : sideTab === "system" ? <SystemPanel fleet={fleet} connection={connection} link={link} scene={scene} />
+            : sideTab === "ros" ? <RosPanel robotIds={robotIds} selected={activeId} />
+            : <SettingsPanel fleet={fleet} taskIngress={!!catalog?.enabled} />}
         </aside>
       </div>}
       {view.id === "robots" && <div className="operations-grid robot-view">
@@ -166,9 +190,9 @@ export default function App() {
         <TaskList fleet={fleet} connected={connected} /></>}
       {view.id === "stations" && <><StationOverview fleet={fleet} connected={connected} /><BatterySimulation fleet={fleet} connected={connected} /></>}
       {!fleet && !error && view.id !== "overview" && <div role="status" className="initial-note">
-        <EmptyState title="İlk eşitleme" detail="Fleet Manager snapshot’ı bekleniyor." /></div>}
+        <EmptyState title={t("İlk eşitleme")} detail={t("Fleet Manager snapshot’ı bekleniyor.")} /></div>}
       {view.id !== "overview" && <footer className="workspace-footer"><span>ROS 2 FLEET MANAGER</span>
-        <span>Operasyon paneli {fleet && `· Veri sözleşmesi v${fleet.schema_version}`}</span></footer>}
+        <span>{t("Operasyon paneli")} {fleet && `· ${t("Veri sözleşmesi v{v}", { v: fleet.schema_version })}`}</span></footer>}
       </main>
     </div>
   );

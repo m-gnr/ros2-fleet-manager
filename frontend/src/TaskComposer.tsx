@@ -3,6 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Send, X } from 'lucide-react';
 import type { TaskDraft } from './scene/taskDraft';
 import type { Fleet } from './fleet';
 import { layoutResponse, type GridLayout } from './scene/gridLayout';
+import { t } from "./i18n";
 
 type Catalog = { session: string; layout: GridLayout; enabled: boolean; digest: string };
 
@@ -74,7 +75,7 @@ export function PriorityBars({ level }: { level: number }) {
 }
 
 const roleTitle = (roles: string[]) =>
-  roles.length === 2 ? 'Alma ve bırakma' : roles[0] === 'pickup' ? 'Yalnız alma' : 'Yalnız bırakma';
+  roles.length === 2 ? t('Alma ve bırakma') : roles[0] === 'pickup' ? t('Yalnız alma') : t('Yalnız bırakma');
 
 export function TaskComposer({ catalog, fleet, connected, compact = false, draft = {}, onDraft, onAccepted }: {
   catalog?: Catalog; fleet: Fleet | null; connected: boolean; compact?: boolean;
@@ -103,8 +104,8 @@ export function TaskComposer({ catalog, fleet, connected, compact = false, draft
     event.preventDefault();
     if (!fleet || !catalog?.enabled || !connected || pending) return;
     setPending(true);
-    setMessage('Görev kabulü bekleniyor…');
-    const reconnectNotice = window.setTimeout(() => setMessage('Yeniden bağlanıyor…'), 5000);
+    setMessage(t('Görev kabulü bekleniyor…'));
+    const reconnectNotice = window.setTimeout(() => setMessage(t('Yeniden bağlanıyor…')), 5000);
     try {
       const response = await fetch('/api/tasks', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -113,15 +114,15 @@ export function TaskComposer({ catalog, fleet, connected, compact = false, draft
       });
       const body = await response.json();
       if (!response.ok) {
-        setMessage(`Görev kabul edilmedi veya kabulü doğrulanamadı. Aynı istekle tekrar deneyin. ${typeof body.detail === 'string' ? body.detail : ''}`);
+        setMessage(`${t('Görev kabul edilmedi veya kabulü doğrulanamadı. Aynı istekle tekrar deneyin.')} ${typeof body.detail === 'string' ? body.detail : ''}`);
         return;
       }
-      setMessage(`Fleet Manager kabul etti · ${body.task_id}${body.outcome === 'DUPLICATE' ? ' · önceki istek' : ''}`);
+      setMessage(`${t('Fleet Manager kabul etti')} · ${body.task_id}${body.outcome === 'DUPLICATE' ? ` · ${t('önceki istek')}` : ''}`);
       setRequestId(crypto.randomUUID());
       if (compact) onDraft?.({});
       onAccepted?.();
     } catch {
-      setMessage('Görev kabulü doğrulanamadı. Tekrar gönderimde aynı istek kimliği kullanılacak.');
+      setMessage(t('Görev kabulü doğrulanamadı. Tekrar gönderimde aynı istek kimliği kullanılacak.'));
     } finally {
       clearTimeout(reconnectNotice);
       setPending(false);
@@ -137,7 +138,7 @@ export function TaskComposer({ catalog, fleet, connected, compact = false, draft
     const zones = new Map(catalog.layout.zones.map(zone => [zone.id, zone.label]));
     const groups = new Map<string, typeof points>();
     for (const point of points) {
-      const name = point.rack_id ? 'Raf' : zones.get(point.zone_id ?? '') ?? 'Diğer';
+      const name = point.rack_id ? t('Raf') : zones.get(point.zone_id ?? '') ?? t('Diğer');
       groups.set(name, [...groups.get(name) ?? [], point]);
     }
     const name = (id: string) => points.find(point => point.id === id)?.label ?? id;
@@ -152,23 +153,23 @@ export function TaskComposer({ catalog, fleet, connected, compact = false, draft
       if ((stage === 'dropoff' && accepts(point, 'dropoff')) || swapDropoff) onDraft?.(current => ({ ...current, dropoff: point.id }));
       else onDraft?.(current => ({ ...current, pickup: point.id, dropoff: undefined }));
     };
-    return <form className="task-picker" onSubmit={submit} aria-label="Görev ata">
+    return <form className="task-picker" onSubmit={submit} aria-label={t("Görev ata")}>
       <fieldset disabled={pending || !connected || !catalog.enabled}>
         <div className="picker-head">
-          <span className="picker-slot pickup" data-active={stage === 'pickup' && !dropoff} data-filled={!!pickup} title="Alma noktası">
-            <ArrowUpFromLine size={13} aria-hidden="true" /><span aria-label="Alma noktası">{pickup ? name(pickup) : '—'}</span></span>
-          <span className="picker-slot dropoff" data-active={stage === 'dropoff'} data-filled={!!dropoff} title="Bırakma noktası">
-            <ArrowDownToLine size={13} aria-hidden="true" /><span aria-label="Teslim noktası">{dropoff ? name(dropoff) : '—'}</span></span>
-          <button type="submit" aria-label="Görevi gönder" title="Görevi gönder"
+          <span className="picker-slot pickup" data-active={stage === 'pickup' && !dropoff} data-filled={!!pickup} title={t("Alma noktası")}>
+            <ArrowUpFromLine size={13} aria-hidden="true" /><span aria-label={t("Alma noktası")}>{pickup ? name(pickup) : '—'}</span></span>
+          <span className="picker-slot dropoff" data-active={stage === 'dropoff'} data-filled={!!dropoff} title={t("Bırakma noktası")}>
+            <ArrowDownToLine size={13} aria-hidden="true" /><span aria-label={t("Teslim noktası")}>{dropoff ? name(dropoff) : '—'}</span></span>
+          <button type="submit" aria-label={t("Görevi gönder")} title={t("Görevi gönder")}
             disabled={!pickup || !dropoff || pickup === dropoff}><Send size={15} /></button>
-          <button type="button" className="picker-clear" aria-label="Seçimi temizle" title="Seçimi temizle"
+          <button type="button" className="picker-clear" aria-label={t("Seçimi temizle")} title={t("Seçimi temizle")}
             disabled={!pickup && !dropoff} onClick={() => { onDraft?.({}); refreshRequest(); }}><X size={14} /></button>
         </div>
-        <div className="priority-segment" role="radiogroup" aria-label="Öncelik">
+        <div className="priority-segment" role="radiogroup" aria-label={t("Öncelik")}>
           {priorities.map(([value, label, level]) => <button type="button" role="radio" key={value}
             className={value.toLowerCase()} aria-checked={priority === value}
             onClick={() => { setPriority(value); refreshRequest(); }}>
-            <PriorityBars level={level} />{label}</button>)}
+            <PriorityBars level={level} />{t(label)}</button>)}
         </div>
         {[...groups].map(([group, items]) => <div className="picker-group" key={group}>
           <span>{group}</span>
@@ -185,33 +186,33 @@ export function TaskComposer({ catalog, fleet, connected, compact = false, draft
           })}</div>
         </div>)}
       </fieldset>
-      {!catalog.enabled && <p>Görev girişi kapalı.</p>}
+      {!catalog.enabled && <p>{t("Görev girişi kapalı.")}</p>}
       {message && <p role="status">{message}</p>}
     </form>;
   }
 
   return <section className="card task-composer" aria-labelledby="task-create-heading">
-    <div className="card-heading"><div><h2 id="task-create-heading">Görev oluştur</h2>
-      <p>Alım ve teslim pozları çalışan filo profilinden alınır.</p></div></div>
+    <div className="card-heading"><div><h2 id="task-create-heading">{t("Görev oluştur")}</h2>
+      <p>{t("Alım ve teslim pozları çalışan filo profilinden alınır.")}</p></div></div>
     <form onSubmit={submit}>
       <fieldset disabled={pending || !connected || !catalog.enabled}>
-        <label>Örnek rota<select defaultValue="" aria-label="Örnek rota" onChange={event => {
+        <label>{t("Örnek rota")}<select defaultValue="" aria-label={t("Örnek rota")} onChange={event => {
           const task = examples.find(task => task.id === event.target.value);
           if (task) { setPickup(task.pickup); setDropoff(task.dropoff); setPriority(task.priority); refreshRequest(); }
-        }}><option value="">Rota seçin</option>{examples.map(task => <option key={task.id} value={task.id}>
+        }}><option value="">{t("Rota seçin")}</option>{examples.map(task => <option key={task.id} value={task.id}>
           {task.pickup} → {task.dropoff}</option>)}</select></label>
-        <label>Alım noktası<select required aria-label="Alım noktası" value={pickup} onChange={event => {
+        <label>{t("Alım noktası")}<select required aria-label={t("Alım noktası")} value={pickup} onChange={event => {
           setPickup(event.target.value); refreshRequest();
-        }}><option value="">Nokta seçin</option>{pickupOptions}</select></label>
-        <label>Teslim noktası<select required aria-label="Teslim noktası" value={dropoff} onChange={event => {
+        }}><option value="">{t("Nokta seçin")}</option>{pickupOptions}</select></label>
+        <label>{t("Teslim noktası")}<select required aria-label={t("Teslim noktası")} value={dropoff} onChange={event => {
           setDropoff(event.target.value); refreshRequest();
-        }}><option value="">Nokta seçin</option>{dropoffOptions}</select></label>
-        <label>Öncelik<select aria-label="Öncelik" value={priority} onChange={event => {
+        }}><option value="">{t("Nokta seçin")}</option>{dropoffOptions}</select></label>
+        <label>{t("Öncelik")}<select aria-label={t("Öncelik")} value={priority} onChange={event => {
           setPriority(event.target.value); refreshRequest();
-        }}><option value="LOW">Düşük</option><option value="MEDIUM">Orta</option><option value="HIGH">Yüksek</option></select></label>
-        <button type="submit" disabled={!pickup || !dropoff || pickup === dropoff}>Görevi gönder</button>
+        }}><option value="LOW">{t("Düşük")}</option><option value="MEDIUM">{t("Orta")}</option><option value="HIGH">{t("Yüksek")}</option></select></label>
+        <button type="submit" disabled={!pickup || !dropoff || pickup === dropoff}>{t("Görevi gönder")}</button>
       </fieldset>
-      {!catalog.enabled && <p>Görev komut bağlantısı açık değil. Fleet Manager görev girişini başlatın.</p>}
+      {!catalog.enabled && <p>{t("Görev komut bağlantısı açık değil. Fleet Manager görev girişini başlatın.")}</p>}
       {message && <p role="status">{message}</p>}
     </form>
   </section>;

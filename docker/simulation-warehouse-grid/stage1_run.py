@@ -83,10 +83,11 @@ def main():
                         '--schema',str(Path('config/fleet.schema.json').resolve()),
                         '--bind','127.0.0.1','--port',args.scene_port,'--origin','http://scene','--observed-nav2-plans'])
     plan('manager',[sys.executable,'-m','backend.dashboard.runtime','--fleet',str(args.profile),
-                          '--database',str(database),'--snapshot','/tmp/stage1/latest.json'])
+                          '--database',str(database),'--snapshot','/tmp/stage1/latest.json','--ros-monitor'])
     plan('api',[sys.executable,'-m','backend.dashboard.api','--fleet',str(args.profile),
                       '--schema',str(Path('config/fleet.schema.json').resolve()),
                       '--snapshot','/tmp/stage1/latest.json','--task-socket','/tmp/stage1/latest.tasks.sock',
+                      '--ros-socket','/tmp/stage1/latest.ros.sock',
                       '--container-bind','--port',args.api_port,'--origin',args.origin,'--scene-port',args.scene_port])
     preflight(args, commands)
     if args.preflight_only:

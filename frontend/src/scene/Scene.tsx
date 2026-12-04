@@ -29,6 +29,7 @@ import type { ScreenRect } from './calloutPlacement'
 import type { OperationPoint } from './operationPoints'
 import { robotIdentityColor } from './robotIdentity'
 import type { RobotVisualState } from './robotPresentation'
+import { t } from "../i18n";
 
 type SceneProps = {
   layout?: GridLayout
@@ -600,7 +601,7 @@ export default memo(function Scene(props: SceneProps) {
   return <Canvas frameloop="demand" dpr={props.lowQuality ? 1 : [1, 1.5]} camera={initialCamera}
     shadows={props.lowQuality ? false : 'soft'}
     onPointerMissed={props.onClearPoint}
-    fallback={<p className="scene-message">3D görünüm için WebGL desteği gerekiyor.</p>}>
+    fallback={<p className="scene-message">{t("3D görünüm için WebGL desteği gerekiyor.")}</p>}>
     <SkyBackground exterior={props.showExterior} />
     <Lighting shadows={!props.lowQuality} />
     {props.layout ? <GridWarehouse layout={props.layout} points={props.points} softShadows={!props.lowQuality} />

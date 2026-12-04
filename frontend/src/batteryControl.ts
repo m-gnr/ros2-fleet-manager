@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { useEffect, useState } from 'react';
+import { locale, t } from "./i18n";
 
 const state = z.object({
   robot_id: z.string(), session_id: z.string(), revision: z.number(),
@@ -28,11 +29,11 @@ export function useBatteryControl(token: string) {
       try {
         const response = await fetch('/api/sim/batteries', { headers: { Authorization: `Bearer ${token}` },
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(6000)]) });
-        if (!response.ok) throw Error(response.status === 404 ? 'Simülasyon kontrolü kapalı.' : 'Kontrol erişimi veya servisi kullanılamıyor.');
+        if (!response.ok) throw Error(response.status === 404 ? t('Simülasyon kontrolü kapalı.') : t('Kontrol erişimi veya servisi kullanılamıyor.'));
         const result = inventory.parse(await response.json());
-        if (active) { setData(result); setUpdated(new Date().toLocaleTimeString('tr-TR')); setError(''); }
+        if (active) { setData(result); setUpdated(new Date().toLocaleTimeString(locale())); setError(''); }
       } catch (reason) {
-        if (active) { setData(undefined); setError(reason instanceof Error ? reason.message : 'Kontrol bağlantısı kesildi.'); }
+        if (active) { setData(undefined); setError(reason instanceof Error ? reason.message : t('Kontrol bağlantısı kesildi.')); }
       }
       if (active) timer = window.setTimeout(() => void poll(), 1500);
     }
@@ -53,14 +54,14 @@ export function useBatteryControl(token: string) {
           all_robots: !robotId, safe_test_environment: safe, confirm_bulk_soc: confirmBulk, sessions, ...settings }),
         signal: AbortSignal.timeout(12000) });
       const body = await response.json();
-      if (!response.ok) throw Error(typeof body.detail === 'string' ? body.detail : 'İstek reddedildi.');
+      if (!response.ok) throw Error(typeof body.detail === 'string' ? body.detail : t('İstek reddedildi.'));
       return body.results.map((item: { robot_id: string; outcome: string; error?: string; readback?: z.infer<typeof state> }) => {
         const value = item.readback;
-        return value ? `${item.robot_id}: doğrulandı · geri okunan %${value.soc_percent.toFixed(2)} · ${value.energy_wh.toFixed(3)} Wh · ${value.mode} · bekleme ${value.idle_power_w.toFixed(2)} W · şarj ${value.charge_power_w.toFixed(2)} W · ${value.discharge_minutes}/${value.charge_minutes} dk`
-          : `${item.robot_id}: ${item.outcome === 'REJECTED' ? 'reddedildi' : 'sonuç doğrulanamadı'} · ${item.error ?? ''}`;
+        return value ? `${item.robot_id}: ${t('doğrulandı · geri okunan {soc} · {wh} Wh · {mode} · bekleme {idle} W · şarj {charge} W · {minutes} dk', { soc: locale() === 'tr-TR' ? `%${value.soc_percent.toFixed(2)}` : `${value.soc_percent.toFixed(2)}%`, wh: value.energy_wh.toFixed(3), mode: value.mode, idle: value.idle_power_w.toFixed(2), charge: value.charge_power_w.toFixed(2), minutes: `${value.discharge_minutes}/${value.charge_minutes}` })}`
+          : `${item.robot_id}: ${item.outcome === 'REJECTED' ? t('reddedildi') : t('sonuç doğrulanamadı')} · ${item.error ?? ''}`;
       }).join('\n');
     } catch (reason) {
-      return `Uygulama doğrulanamadı; otomatik tekrar gönderilmedi. ${reason instanceof Error ? reason.message : ''}`;
+      return `${t('Uygulama doğrulanamadı; otomatik tekrar gönderilmedi.')} ${reason instanceof Error ? reason.message : ''}`;
     } finally { setBusy(false); }
   }
   return { data, updated, error, busy, apply };

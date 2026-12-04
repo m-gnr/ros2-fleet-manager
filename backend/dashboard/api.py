@@ -99,8 +99,71 @@ async def send_latest(socket, feed, *, poll_sec=POLL_SEC):
             await asyncio.wait_for(socket.close(close_code), SEND_TIMEOUT_SEC)
 
 
+ECHO_CLIENTS = 2
+ECHO_IDLE_SEC = 120.0
+
+
+async def relay_echo(socket, path, topic, *, limit, idle_sec=None):
+    """Forward the runtime's echo lines; the browser may only send keepalives, and silence ends the view."""
+    idle_sec = ECHO_IDLE_SEC if idle_sec is None else idle_sec
+    close_code = 1000
+    try:
+        reader, writer = await asyncio.wait_for(asyncio.open_unix_connection(str(path), limit=limit), timeout=2)
+    except (OSError, asyncio.TimeoutError):
+        with suppress(WebSocketDisconnect, OSError, RuntimeError):
+            await socket.close(1013)
+        return
+    receiver = asyncio.create_task(socket.receive())
+    line = None
+    touched = time.monotonic()
+    try:
+        writer.write(json.dumps({"action": "echo", "topic": topic}).encode() + b"\n")
+        await writer.drain()
+        line = asyncio.create_task(reader.readline())
+        while True:
+            remaining = idle_sec - (time.monotonic() - touched)
+            if remaining <= 0:
+                close_code = 4000  # released after two minutes without interaction
+                break
+            done, _ = await asyncio.wait((receiver, line), timeout=remaining, return_when=asyncio.FIRST_COMPLETED)
+            if receiver in done:
+                message = receiver.result()
+                if message["type"] == "websocket.disconnect":
+                    return
+                if message.get("text") != '{"type":"keepalive"}':
+                    close_code = 1008
+                    break
+                touched = time.monotonic()
+                receiver = asyncio.create_task(socket.receive())
+            if line in done:
+                raw = line.result()
+                if not raw:
+                    close_code = 1013
+                    break
+                await asyncio.wait_for(socket.send_text(raw.decode().rstrip("\n")), SEND_TIMEOUT_SEC)
+                if json.loads(raw).get("type") == "error":
+                    close_code = 1008
+                    break
+                line = asyncio.create_task(reader.readline())
+    except (asyncio.TimeoutError, ValueError, asyncio.LimitOverrunError, OSError):
+        close_code = 1013
+    except WebSocketDisconnect:
+        return
+    finally:
+        for task in (receiver, line):
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError, WebSocketDisconnect, OSError, ValueError):
+                    await task
+        writer.close()
+        with suppress(OSError):
+            await writer.wait_closed()
+    with suppress(asyncio.TimeoutError, WebSocketDisconnect, OSError, RuntimeError):
+        await asyncio.wait_for(socket.close(close_code), SEND_TIMEOUT_SEC)
+
+
 def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene_topics=None, fleet_config=None,
-               task_socket=None, costmap_path=None, battery_gateway=None, battery_token=None):
+               task_socket=None, costmap_path=None, battery_gateway=None, battery_token=None, ros_socket=None):
     origins = frozenset(origins)
     for origin in origins:
         url = urlsplit(origin)
@@ -298,6 +361,58 @@ def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene
         app.add_api_route("/api/tasks/{task_id}/cancel", cancel_task, methods=["POST"])
         app.add_api_route("/api/tasks/{task_id}/trace", task_trace, methods=["GET"])
 
+    ros_topics = {}
+    echo_clients = 0
+    if ros_socket is not None:
+        from .ros_monitor import topic_allowlist
+        if fleet_config is None:
+            raise ValueError("ROS tab requires the authoritative fleet config")
+        ros_topics = topic_allowlist(fleet_config)
+
+    async def ros_status():
+        """Read-only ROS graph view served by the FM runtime monitor; 503 without it."""
+        from .ros_monitor import MAX_STATUS_BYTES
+
+        if not Path(ros_socket).is_socket():
+            raise HTTPException(503, "ROS monitor unavailable")
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_unix_connection(str(ros_socket), limit=MAX_STATUS_BYTES + 1), timeout=2)
+            try:
+                writer.write(b'{"action":"status"}\n')
+                await writer.drain()
+                status = json.loads(await asyncio.wait_for(reader.readline(), timeout=3))
+            finally:
+                writer.close()
+                with suppress(OSError):
+                    await writer.wait_closed()
+        except (OSError, ValueError, asyncio.TimeoutError, asyncio.LimitOverrunError) as error:
+            raise HTTPException(503, "ROS monitor unavailable") from error
+        if "error" in status:
+            raise HTTPException(503, "ROS monitor unavailable")
+        return status
+
+    async def ros_echo(socket: WebSocket):
+        """One allowlisted topic, at most 2 messages/s, separate from /ws/fleet and its snapshot limits."""
+        from .ros_monitor import ECHO_MAX_BYTES
+
+        nonlocal echo_clients
+        topic = socket.query_params.get("topic", "")
+        if (socket.headers.get("origin") not in origins or topic not in ros_topics or echo_clients >= ECHO_CLIENTS
+                or not Path(ros_socket).is_socket()):
+            await socket.close(1008)
+            return
+        echo_clients += 1
+        try:
+            await socket.accept()
+            await relay_echo(socket, ros_socket, topic, limit=ECHO_MAX_BYTES + 1024)
+        finally:
+            echo_clients -= 1
+
+    if ros_socket is not None:
+        app.add_api_route("/api/ros", ros_status, methods=["GET"])
+        app.add_api_websocket_route("/ws/ros/echo", ros_echo)
+
     @app.get("/api/warehouse-costmap")
     async def warehouse_costmap():
         from fleet_config.occupancy import encode_grid, profile_digest, raster
@@ -353,6 +468,7 @@ def main():
     parser.add_argument("--schema", type=Path, help="Existing fleet JSON schema path")
     parser.add_argument("--task-socket", type=Path)
     parser.add_argument("--costmap", type=Path)
+    parser.add_argument("--ros-socket", type=Path, help="FM runtime ROS monitor socket (read-only ROS tab)")
     args = parser.parse_args()
     bridge_url = None
     topics = None
@@ -377,7 +493,7 @@ def main():
         uvicorn.run(
             create_app(args.snapshot, origins=frozenset(args.origin), bridge_url=bridge_url, scene_topics=topics,
                        fleet_config=config, task_socket=args.task_socket, costmap_path=args.costmap,
-                       battery_gateway=gateway, battery_token=token),
+                       battery_gateway=gateway, battery_token=token, ros_socket=args.ros_socket),
             host="0.0.0.0" if args.container_bind else "127.0.0.1", port=args.port,
             proxy_headers=False, server_header=False, ws="websockets", ws_max_size=1024, ws_max_queue=1,
             ws_per_message_deflate=False, limit_concurrency=64, timeout_graceful_shutdown=3,

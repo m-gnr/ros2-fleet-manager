@@ -2,6 +2,7 @@ import type { Fleet } from '../fleet'
 import { labels } from '../presentation'
 import { wallDistance, type GridLayout } from './gridLayout'
 import { toScene } from './coordinates'
+import { t } from "../i18n";
 
 export const pointStyle = {
   CHARGING: { name: 'Şarj', color: '#68877e' },
@@ -44,7 +45,7 @@ export function operationPoints(fleet: Fleet | null, selected: string | undefine
     if (!task || !pose || pose.frame_id !== fleet.map_frame) continue
     const [x, z, yaw] = toScene(pose)
     points.push({ key: `${kind}:${task.task_id}`, id: task.task_id, kind, position: [x, 0, z], yaw,
-      detail: connected ? labels[task.status] : 'Son eşitleme' })
+      detail: connected ? labels[task.status] : t('Son eşitleme') })
   }
   for (const station of fleet.stations) {
     if (!station.pose || station.pose.frame_id !== fleet.map_frame) continue
@@ -61,7 +62,7 @@ export function operationPoints(fleet: Fleet | null, selected: string | undefine
     points.push({ key: `station:${station.station_id}`, id: station.station_id, kind: station.station_type,
       position: [x, 0, z], yaw, owner: owner?.robot_id, chargingRobot, dockOffset,
       chargingKnown: station.station_type === 'CHARGING' ? chargingKnown : undefined,
-      detail: connected ? [labels[station.state], chargingRobot && labels.CHARGING].filter(Boolean).join(' · ') : 'Son eşitleme' })
+      detail: connected ? [labels[station.state], chargingRobot && labels.CHARGING].filter(Boolean).join(' · ') : t('Son eşitleme') })
   }
   for (const bay of layout?.transfer_points ?? []) {
     const [x, z, yaw] = toScene(bay.pose)

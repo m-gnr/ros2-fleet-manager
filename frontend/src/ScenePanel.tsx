@@ -9,10 +9,12 @@ import { markerDiameter } from "./scene/marker";
 import type { SceneFeed } from "./scene/sceneFeed";
 
 import type { Fleet } from "./fleet";
+import { useSettings } from "./settings";
 import { useGridLayout } from "./scene/useGridLayout";
 import { useCostmap } from "./scene/Costmap";
 import { operationPoints } from "./scene/operationPoints";
 import { previewTarget, type TaskDraft } from "./scene/taskDraft";
+import { t } from "./i18n";
 
 const Scene = lazy(() => import("./scene/Scene"));
 const modes = [
@@ -28,7 +30,7 @@ class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 
   render() {
-    return this.state.failed ? <p className="scene-message" role="status">3D görünüm başlatılamadı.</p> : this.props.children;
+    return this.state.failed ? <p className="scene-message" role="status">{t("3D görünüm başlatılamadı.")}</p> : this.props.children;
   }
 }
 
@@ -37,11 +39,29 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
   feed: SceneFeed; view: SceneView; robotIds: string[]; selected?: string; onSelect: (id: string) => void; draft?: TaskDraft;
   brand?: ReactNode; status?: ReactNode;
 }) {
-  const [command, setCommand] = useState<CameraCommand>({ mode: "free", reset: 0 });
-  const [lowQuality, setLowQuality] = useState(false);
+  // Browser Settings give the starting layers (4 Dec 2026); the footer switches below override them for this visit.
+  const preferences = useSettings().scene;
+  const [command, setCommand] = useState<CameraCommand>(() => ({
+    mode: preferences.follow ? "follow" : preferences.costmap ? "top" : "free", reset: 0 }));
+  const [lowQuality, setLowQuality] = useState(preferences.lowPower);
   const [showExterior, setShowExterior] = useState(true);
-  const [showCostmap, setShowCostmap] = useState(false);
-  const [routes, setRoutes] = useState<RouteOptions>({ plan: true, trail: true, selectedOnly: false, highlight: false });
+  const [showCostmap, setShowCostmap] = useState(preferences.costmap);
+  const [routes, setRoutes] = useState<RouteOptions>({ plan: preferences.plans, trail: preferences.trails, selectedOnly: false, highlight: false });
+  const applied = useRef(preferences);
+  useEffect(() => {
+    // A setting changed while the scene is open: apply only what changed.
+    const before = applied.current;
+    applied.current = preferences;
+    if (before === preferences) return;
+    if (before.lowPower !== preferences.lowPower) setLowQuality(preferences.lowPower);
+    if (before.plans !== preferences.plans || before.trails !== preferences.trails)
+      setRoutes(current => ({ ...current, plan: preferences.plans, trail: preferences.trails }));
+    if (before.costmap !== preferences.costmap) {
+      setShowCostmap(preferences.costmap);
+      if (preferences.costmap) setCommand(current => selectCamera(current, "top"));
+    }
+    if (before.follow !== preferences.follow) setCommand(current => selectCamera(current, preferences.follow ? "follow" : "free"));
+  }, [preferences]);
   const markers = useRef(new Map<string, HTMLButtonElement>()).current;
   const labels = useRef(new Map<string, HTMLSpanElement>()).current;
   const parkLabels = useRef(new Map<string, HTMLSpanElement>()).current;
@@ -58,9 +78,9 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
     return [id, reliable ? robotVisualState(robot.state) : 'unknown'] as const;
   })), [connected, fleet, robotIds]);
   const popupPoint = points.find(point => point.key === pointPopup?.key);
-  const popupRole = popupPoint?.kind === 'pickup' ? 'Alma' : popupPoint?.kind === 'dropoff' ? 'Bırakma' :
+  const popupRole = t(popupPoint?.kind === 'pickup' ? 'Alma' : popupPoint?.kind === 'dropoff' ? 'Bırakma' :
     popupPoint?.kind === 'neutral' ? 'Çift rollü' : popupPoint?.kind === 'unknown' ? 'Rol bilinmiyor' :
-    popupPoint?.kind === 'CHARGING' ? 'Şarj alanı' : popupPoint?.kind === 'PARKING' ? 'Park alanı' : 'Güvenli bekleme';
+    popupPoint?.kind === 'CHARGING' ? 'Şarj alanı' : popupPoint?.kind === 'PARKING' ? 'Park alanı' : 'Güvenli bekleme');
   const target = previewTarget(layout, draft);
   const preview = useMemo(() => draft.pickup && target ? [draft.pickup, target] as const : undefined, [draft.pickup, target]);
   // Keyed by content so snapshot churn does not re-render the memoised 3D scene.
@@ -91,19 +111,19 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
   return <section className="card scene-panel" aria-labelledby="scene-heading">
     <div className="card-heading">
       <div className="scene-heading">{brand ?? <span className="scene-icon"><Box size={17} /></span>}
-        <h2 id="scene-heading" className="sr-only">Depo görünümü · ROS TF, map çerçevesi</h2></div>
+        <h2 id="scene-heading" className="sr-only">{t("Depo görünümü · ROS TF, map çerçevesi")}</h2></div>
       {/* Profile provenance stays available to assistive tech; only problems are shown visually. */}
       <div className={`scene-legend ${layout && !profile?.mismatch ? "sr-only" : ""}`}
         title={layout ? `${profile.profileId} · ${profile.profileDigest.slice(0, 12)}` : undefined}>
         {layout && !profile?.mismatch ? <>Doğrulanmış depo haritası · Ortak YAML · {profile.profileId} · {profile.profileDigest.slice(0, 12)}</>
-          : <><CircleAlert size={14} aria-hidden="true" />{profile?.mismatch ? "Izgara profili filo snapshot’ıyla eşleşmedi." : "Seçili profil için doğrulanmış harita yok."}</>}
+          : <><CircleAlert size={14} aria-hidden="true" />{profile?.mismatch ? t("Izgara profili filo snapshot’ıyla eşleşmedi.") : t("Seçili profil için doğrulanmış harita yok.")}</>}
       </div>
       {status}
     </div>
-    <div className="scene-viewport" aria-label="Etkileşimli 3D depo">
+    <div className="scene-viewport" aria-label={t("Etkileşimli 3D depo")} data-labels={preferences.labels ? undefined : "off"}>
       {layout ? <>
         <SceneBoundary>
-          <Suspense fallback={<p className="scene-message" role="status">3D depo yükleniyor…</p>}>
+          <Suspense fallback={<p className="scene-message" role="status">{t("3D depo yükleniyor…")}</p>}>
             <Scene showExterior={showExterior} layout={layout} costmap={showCostmap ? costmap : undefined} feed={feed} command={command} lowQuality={lowQuality} labels={labels} markers={markers} parkLabels={parkLabels} bayLabels={bayLabels} preview={preview} bayNames={bayNames} selection={selection} loadedRobots={loadedRobots}
               robotIds={robotIds} robotStates={robotStates} points={points} activePointKey={popupPoint?.key} tooltip={tooltip} selected={selected} onSelect={onSelect} routes={routes} trace={trace}
               onPointHover={key => setPointPopup(current => current?.pinned ? current : { key, pinned: false })}
@@ -135,7 +155,7 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
           const color = robotStateColor(visualState);
           return <Fragment key={id}>
             <button type="button" className={`scene-marker ${status.toLowerCase()} state-${visualState}`} data-robot-id={id} data-robot-state={visualState} tabIndex={-1}
-              aria-label={`3D işaretiyle seç: ${id}`} aria-pressed={isSelected} title={`${id} · ${status}`}
+              aria-label={t("3D işaretiyle seç: {id}", { id })} aria-pressed={isSelected} title={`${id} · ${status}`}
               style={{ color, width: markerDiameter, height: markerDiameter }} onClick={() => onSelect(id)}
               ref={(node) => { if (node) markers.set(id, node); else markers.delete(id); }}>
               <svg viewBox="0 0 36 36" aria-hidden="true">
@@ -154,37 +174,37 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
         })}
         {popupPoint && <div className="scene-point-tooltip" role="tooltip" data-operation-point={popupPoint.key} ref={tooltip}>
           <strong>{popupPoint.catalogId ? bayName(popupPoint.catalogId) : popupPoint.id}</strong>
-          <span>{popupRole}{popupPoint.catalogRoles?.length === 2 && popupPoint.kind !== 'neutral' ? ' · çift rollü nokta' : ''}</span>
-          {popupPoint.detail && <small>Durum: {popupPoint.detail}</small>}
-          {popupPoint.owner && <small>Robot: {popupPoint.owner}</small>}
+          <span>{popupRole}{popupPoint.catalogRoles?.length === 2 && popupPoint.kind !== 'neutral' ? ` · ${t('çift rollü nokta')}` : ''}</span>
+          {popupPoint.detail && <small>{t("Durum: {value}", { value: popupPoint.detail })}</small>}
+          {popupPoint.owner && <small>{t("Robot: {value}", { value: popupPoint.owner })}</small>}
         </div>}
       </div>
       <span className="scene-indicator" role="status"><i data-live={robotIds.length > 0 && live === robotIds.length} />
         {robotIds.length > 0 && live === robotIds.length ? `${live}/${robotIds.length} TF LIVE` : "WAITING FOR TF"}</span>
-      </> : <p className="scene-message" role="status">Seçili depo profili için harita doğrulanamadı.</p>}
+      </> : <p className="scene-message" role="status">{t("Seçili depo profili için harita doğrulanamadı.")}</p>}
       {showCostmap && <span className="costmap-key">{costmap ? costmap.source === 'nav2_recorded'
-        ? 'Nav2 global costmap · kayıt' : 'Üretilen statik harita' : 'Costmap bekleniyor'} · Engel / şişirme</span>}
-      <span className="scene-hint"><Scan size={13} /> Sürükle · sağ tuşla kaydır · kaydırarak yakınlaş</span>
+        ? t('Nav2 global costmap · kayıt') : t('Üretilen statik harita') : t('Costmap bekleniyor')} · {t('Engel / şişirme')}</span>}
+      <span className="scene-hint"><Scan size={13} /> {t('Sürükle · sağ tuşla kaydır · kaydırarak yakınlaş')}</span>
     </div>
     <div className="scene-footer">
       <label><input type="checkbox" checked={routes.plan} onChange={(e) => setRoutes({ ...routes, plan: e.target.checked })} />
-        <i className="plan-key" />Gözlemlenen Nav2 planı <small>Durum B</small></label>
+        <i className="plan-key" />{t("Gözlemlenen Nav2 planı")} <small>{t("Durum B")}</small></label>
       <label><input type="checkbox" checked={routes.trail} onChange={(e) => setRoutes({ ...routes, trail: e.target.checked })} />
-        <i className="trail-key" />TF hareket izi</label>
+        <i className="trail-key" />{t("TF hareket izi")}</label>
       <label><input type="checkbox" checked={routes.selectedOnly} disabled={!selected}
-        onChange={(e) => setRoutes({ ...routes, selectedOnly: e.target.checked })} />Yalnız seçili robot</label>
+        onChange={(e) => setRoutes({ ...routes, selectedOnly: e.target.checked })} />{t("Yalnız seçili robot")}</label>
       {layout && <label><input type="checkbox" checked={showExterior}
-        onChange={e => setShowExterior(e.target.checked)} />Çevreyi göster</label>}
+        onChange={e => setShowExterior(e.target.checked)} />{t("Çevreyi göster")}</label>}
       <label className="scene-quality"><input type="checkbox" checked={lowQuality} onChange={(e) => setLowQuality(e.target.checked)} />
-        Düşük kalite</label>
+        {t("Düşük kalite")}</label>
       {layout && <label><input type="checkbox" checked={showCostmap} onChange={e => {
         setShowCostmap(e.target.checked);
         if (e.target.checked) chooseMode('top');
-      }} />Costmap katmanı</label>}
-      <div className="scene-controls" aria-label="Kamera kontrolleri">
+      }} />{t("Costmap katmanı")}</label>}
+      <div className="scene-controls" aria-label={t("Kamera kontrolleri")}>
         {modes.map(([mode, Icon]) => <button type="button" key={mode} aria-pressed={command.mode === mode}
           aria-label={cameraLabels[mode]} title={cameraLabels[mode]} onClick={() => chooseMode(mode)}><Icon size={17} /></button>)}
-        <button type="button" aria-label="Kamerayı sıfırla" title="Kamerayı sıfırla"
+        <button type="button" aria-label={t("Kamerayı sıfırla")} title={t("Kamerayı sıfırla")}
           onClick={() => setCommand(resetCamera)}><RotateCcw size={16} /></button>
       </div>
     </div>

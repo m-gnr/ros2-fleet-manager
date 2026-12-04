@@ -12,6 +12,8 @@
 | `GET /api/stations` | İstasyon tipi, config pozu, rezervasyon, iki sahiplik alanı ve doğrulanmış şarj. |
 | `GET /api/tasks/{task_id}/trace` | 3 Aralık 2026: bitmiş (`COMPLETED`, `FAILED`, `CANCELED`) görevin son denemesinde robotun izlediği yol; `points` `[x, y, yüklü]` (map, m), `distance_m`, `truncated`. Yalnız görev girişi soketi açıkken kayıtlıdır; FM owner döngüsünden soketle okunur. Açık veya bilinmeyen görev 404, geçersiz kimlik 422, soket yoksa 503. |
 | `WS /ws/fleet` | Sunucudan istemciye tam snapshot. |
+| `GET /api/ros` | 3 Aralık 2026, ROS sekmesi: FM çalışma zamanındaki salt okunur gözlemin durumu (ortak `/clock` yayıncıları, robot başına yaşam döngüsü, action sunucuları ve aktif hedefler, topic yayıncı sayısı/Hz, TF zinciri). Yalnız API `--ros-socket` ile başlatıldığında kayıtlıdır; soket yoksa veya yanıt yoksa 503. Ayrıntı: [ROS sekmesi](c5-3d-operations.md#ros-sekmesi--tasarım-3-aralık-2026). |
+| `WS /ws/ros/echo?topic=…` | 3 Aralık 2026: config'den üretilen listedeki tek topic'in kısaltılmış mesajları, en çok 2/sn. Filo WebSocket'inden ayrıdır; 512 KiB ve 2,2 sn kurallarını etkilemez. Liste dışı topic, yanlış Origin veya üçüncü bağlantı 1008; FM soketi kapanırsa 1013; 2 dk keepalive gelmezse 4000. |
 
 Sağlık ucu web süreci çalışıyorsa 200 döner. Veri uçları kullanılabilir snapshot yoksa 503 döner. Yanıtlar `Cache-Control: no-store` taşır. Görev listesi toplam sayıları ve en fazla 100 satırı taşır. Aktif ve kuyruktaki kayıtlar terminal kayıtlardan önce gelir. UI gösterilen ve toplam satır sayısını ayırır. Terminal durum görev alanından gelir. Güncelleme/terminal zamanı, ilerleme yüzdesi ve ETA için ürün alanı bulunmuyor.
 

@@ -1,4 +1,6 @@
 import type { Fleet } from "./fleet";
+import { displayNumber } from "./presentation";
+import { t } from "./i18n";
 
 /** Browser-side link measurements for the System tab (C5, approved 3 Dec 2026). Memory only; a reload clears them. */
 
@@ -50,21 +52,21 @@ export function createLinkMonitor() {
     snapshot(next: Fleet, bytes: number, now = performance.now()) {
       const before = state.previous;
       if (state.outageAt !== null || !state.connectedOnce) {
-        const gap = state.outageAt !== null && state.connectedOnce ? ` · ${((now - state.outageAt) / 1000).toFixed(1).replace(".", ",")} sn kopukluk` : "";
+        const gap = state.outageAt !== null && state.connectedOnce ? ` · ${t("{n} sn kopukluk", { n: displayNumber((now - state.outageAt) / 1000, 1) })}` : "";
         // Product data can stop while the socket stays open; only a socket outage is a reconnect.
-        log("connected", state.connectedOnce ? `${state.outageKind === "product" ? "Ürün verisi geri geldi" : "Yeniden bağlandı"}${gap}`
-          : `Panel bağlandı · backend ${next.backend_session_id.slice(0, 4)}…${next.backend_session_id.slice(-4)}`);
+        log("connected", state.connectedOnce ? `${state.outageKind === "product" ? t("Ürün verisi geri geldi") : t("Yeniden bağlandı")}${gap}`
+          : t("Panel bağlandı · backend {id}", { id: `${next.backend_session_id.slice(0, 4)}…${next.backend_session_id.slice(-4)}` }));
         state.outageAt = null;
         state.outageKind = null;
         state.connectedOnce = true;
       }
       if (before) {
-        if (before.backend_session_id !== next.backend_session_id) log("session", "Backend oturumu değişti");
-        if (before.source_session_id !== next.source_session_id) log("session", "Yayıncı oturumu değişti");
+        if (before.backend_session_id !== next.backend_session_id) log("session", t("Backend oturumu değişti"));
+        if (before.source_session_id !== next.source_session_id) log("session", t("Yayıncı oturumu değişti"));
         else if (next.sequence > before.sequence + 1) state.skipped.push({ at: now, count: next.sequence - before.sequence - 1 });
         const locked = new Set(before.robots.filter(robot => robot.telemetry === "BLOCKED").map(robot => robot.robot_id));
         for (const robot of next.robots) {
-          if (robot.telemetry === "BLOCKED" && !locked.has(robot.robot_id)) log("lock", `${robot.robot_id} yayıncı oturumu değişti; atama kilitli`);
+          if (robot.telemetry === "BLOCKED" && !locked.has(robot.robot_id)) log("lock", t("{id} yayıncı oturumu değişti; atama kilitli", { id: robot.robot_id }));
         }
       }
       state.previous = next;

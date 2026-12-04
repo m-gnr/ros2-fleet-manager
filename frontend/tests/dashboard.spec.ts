@@ -1258,7 +1258,7 @@ test("opens robots in the robots tab with their task results, from a tile or the
     task_counts: { total: 8, queued: 0, active: 1 } })));
   await page.goto("/");
   const tabs = page.getByRole("tablist", { name: "Panel sekmeleri" });
-  await expect(tabs.getByRole("tab")).toHaveText(["", "", "", "", ""]);
+  await expect(tabs.getByRole("tab")).toHaveText(["", "", "", "", "", "", ""]);
   await expect(page.locator(".connection.connected")).toBeVisible();
   await tabs.getByRole("tab", { name: "Robotlar" }).click();
   const panel = page.getByRole("region", { name: "Robotlar", exact: true });
@@ -1446,4 +1446,271 @@ test("shows link health, latency, snapshot size, simulation rate, robot sessions
   } finally {
     clearInterval(timer);
   }
+});
+
+function rosStatusFixture() {
+  const topics = (ns: string, statusHz: number | null) => [
+    { name: `${ns}/robot_status`, type: "fleet_interfaces/msg/RobotStatus", light: true, publishers: 1, hz: statusHz, last_age_sec: 0.1, expected_hz: 5 },
+    { name: `${ns}/battery_state`, type: "fleet_interfaces/msg/BatteryState", light: true, publishers: 1, hz: 1.0, last_age_sec: 0.4, expected_hz: null },
+    { name: `${ns}/amcl_pose`, type: "geometry_msgs/msg/PoseWithCovarianceStamped", light: true, publishers: 1, hz: null, last_age_sec: null, expected_hz: null },
+    { name: `${ns}/odom`, type: "nav_msgs/msg/Odometry", light: false, publishers: 1, hz: null, last_age_sec: null, expected_hz: null },
+    { name: `${ns}/scan`, type: "sensor_msgs/msg/LaserScan", light: false, publishers: 1, hz: null, last_age_sec: null, expected_hz: null },
+    { name: `${ns}/plan`, type: "nav_msgs/msg/Path", light: false, publishers: 0, hz: null, last_age_sec: null, expected_hz: null },
+  ];
+  const robot = (id: string, navigator: string, statusHz: number | null, odomEdge: number | null) => ({
+    robot_id: id, namespace: `/${id}`, managers: { localization: true, navigation: true },
+    lifecycle: [
+      { node: `/${id}/map_server`, manager: "localization", state: "active" },
+      { node: `/${id}/amcl`, manager: "localization", state: "active" },
+      { node: `/${id}/bt_navigator`, manager: "navigation", state: navigator },
+    ],
+    actions: [
+      { name: `/${id}/execute_task`, type: "fleet_interfaces/action/ExecuteTask", servers: [`/${id}/executor_${id}`], active_goals: ["a1"] },
+      { name: `/${id}/navigate_to_pose`, type: "nav2_msgs/action/NavigateToPose", servers: [`/${id}/bt_navigator`], active_goals: [] },
+    ],
+    battery_publishers: [`/${id}/battery_simulator`], status_publishers: [`/${id}/executor_${id}`],
+    topics: topics(`/${id}`, statusHz),
+    tf: { frames: { map: "map", odom: `${id}/odom`, base: `${id}/base_footprint` }, chain: [
+      { parent: "map", child: `${id}/odom`, static: false, age_sec: 0.04 },
+      { parent: `${id}/odom`, child: `${id}/base_footprint`, static: false, age_sec: odomEdge },
+    ] },
+  });
+  return {
+    schema_version: 1, monitor_session_id: "m1", generated_at_utc: new Date().toISOString(), measuring: true,
+    sim_time_ns: "612400000000", node_count: 31,
+    common: { fleet_manager: "/fleet_manager", clock_publishers: ["/ros_gz_bridge"], topics: [
+      { name: "/clock", type: "rosgraph_msgs/msg/Clock", light: false, publishers: 1, hz: null, last_age_sec: null, expected_hz: null }] },
+    robots: [robot("robot_alpha", "active", 5.0, 0.01), robot("robot_beta", "inactive", 3.1, null)],
+  };
+}
+
+test("shows the read-only ROS graph and streams one allowlisted topic only while its viewer is open", async ({ page }) => {
+  const shots = process.env.C5_BROWSER_TEST_DIR ?? "/tmp/fleet-c5-browser-tests";
+  let available = false;
+  await page.route("**/api/ros", route => available ? route.fulfill({ json: rosStatusFixture() })
+    : route.fulfill({ status: 503, json: { detail: "ROS monitor unavailable" } }));
+  const writes: string[] = [];
+  page.on("request", request => { if (request.method() !== "GET") writes.push(`${request.method()} ${request.url()}`); });
+  const echoes: { url: string; socket: WebSocketRoute; closed: boolean; received: string[] }[] = [];
+  await page.routeWebSocket("**/ws/ros/echo**", socket => {
+    const entry = { url: socket.url(), socket, closed: false, received: [] as string[] };
+    echoes.push(entry);
+    socket.onMessage(message => { entry.received.push(String(message)); });
+    socket.onClose(() => { entry.closed = true; });
+    const name = new URL(socket.url()).searchParams.get("topic");
+    socket.send(JSON.stringify({ type: "meta", topic: name, msg_type: "fleet_interfaces/msg/RobotStatus", period_sec: 0.5, max_bytes: 4096 }));
+  });
+  let socket!: WebSocketRoute;
+  await feed(page, route => { socket = route; });
+  await page.goto("/");
+  await expect.poll(() => !!socket).toBe(true);
+  socket.send(JSON.stringify(fixture));
+  const tabs = page.getByRole("tablist", { name: "Panel sekmeleri" });
+  await tabs.getByRole("tab", { name: "ROS" }).click();
+  const panel = page.getByRole("region", { name: "ROS", exact: true });
+  await expect(panel.getByText("ROS gözlemi kapalı")).toBeVisible();
+  available = true;
+  await expect(panel.getByRole("region", { name: "Ortak" })).toContainText("fleet_manager");
+  await expect(panel.getByRole("region", { name: "Ortak" })).toContainText("1 yayıncı");
+  await expect(panel.getByTestId("ros-clock")).toHaveText("612,4 sn");
+  // robot_beta: bt_navigator inactive, missing odom → base edge and a robot_status rate outside 5 Hz ± 20 %.
+  await expect(panel.locator(".system-health")).toHaveText(/^3 sorun · \d+ sn önce$/);
+  const chips = panel.getByRole("radiogroup", { name: "ROS robotu" });
+  await expect(chips.getByRole("radio", { name: "alpha" })).toHaveAttribute("aria-checked", "true");
+  await expect(chips.getByRole("radio", { name: /beta/ })).toContainText("");
+  await expect(chips.getByLabel("3 sorun")).toBeVisible();
+  const lifecycle = panel.getByRole("region", { name: "Nav2 yaşam döngüsü" });
+  await expect(lifecycle.getByRole("listitem")).toHaveCount(3);
+  await expect(panel.getByRole("region", { name: "Action sunucuları" })).toContainText("hazır · 1 hedef");
+  await expect(panel.getByRole("region", { name: "Action sunucuları" })).toContainText("hazır · boşta");
+  const topicsRegion = panel.getByRole("region", { name: "Topic'ler" });
+  await expect(topicsRegion.getByRole("button", { name: "Canlı veri: /robot_alpha/robot_status" })).toContainText("5 Hz");
+  await expect(topicsRegion.getByRole("button", { name: "Canlı veri: /robot_alpha/odom" })).toContainText("1 yayıncı");
+  await expect(topicsRegion.getByRole("button", { name: "Canlı veri: /robot_alpha/plan" })).toContainText("yayıncı yok");
+  await expect(topicsRegion.getByRole("button", { name: "Canlı veri: /robot_alpha/amcl_pose" })).toContainText("ölçülüyor");
+  await expect(panel.getByTestId("tf-chain")).toHaveText("map→ 0,04 sn →robot_alpha/odom→ 0,01 sn →robot_alpha/base_footprint");
+  expect(echoes).toHaveLength(0);
+
+  // Opening one topic keeps exactly one echo channel open for that config-listed name (dev StrictMode may open and drop one first).
+  const open = () => echoes.filter(echo => !echo.closed);
+  const live = () => open()[0];
+  await topicsRegion.getByRole("button", { name: "Canlı veri: /robot_alpha/robot_status" }).click();
+  await expect.poll(() => open().length).toBe(1);
+  expect(new URL(live().url).pathname).toBe("/ws/ros/echo");
+  expect(new URL(live().url).searchParams.get("topic")).toBe("/robot_alpha/robot_status");
+  const viewer = page.getByRole("region", { name: "Canlı veri: /robot_alpha/robot_status" });
+  await expect(viewer.getByTestId("echo-state")).toHaveText("canlı");
+  await expect(viewer).toContainText("fleet_interfaces/msg/RobotStatus");
+  const first = live();
+  const message = (seq: number, skipped = 0) => first.socket.send(JSON.stringify({ type: "message", received: seq, skipped,
+    received_at_utc: new Date().toISOString(), truncated: false, oversize: false,
+    data: { robot_id: "robot_alpha", status_seq: seq, pose: { x: 12.41, y: 6.07 }, ranges: [1, 2, "…(+30)"] } }));
+  message(7, 3);
+  await expect(viewer.getByTestId("echo-body")).toContainText("status_seq: 7");
+  await expect(viewer.getByTestId("echo-body")).toContainText("pose:\n  x: 12.41\n  y: 6.07");
+  await expect(viewer.getByTestId("echo-body")).toContainText("ranges: [1, 2, …(+30)]");
+  await expect(viewer).toContainText("en çok 2/sn · 3 atlandı");
+  message(8);
+  await expect(viewer.getByTestId("echo-body")).toContainText("status_seq: 8");
+  await viewer.getByRole("button", { name: "Önceki mesaj" }).click();
+  await expect(viewer.getByTestId("echo-body")).toContainText("status_seq: 7");
+  await viewer.getByRole("button", { name: "Duraklat" }).click();
+  await expect(viewer.getByTestId("echo-state")).toHaveText("duraklatıldı");
+  message(9);
+  await expect(viewer.getByRole("button", { name: /^Mesaj \d+$/ })).toHaveCount(2);
+  await viewer.getByRole("button", { name: "Sürdür" }).click();
+  message(10);
+  await expect(viewer.getByTestId("echo-body")).toContainText("status_seq: 10");
+  await page.screenshot({ path: `${shots}/ros-tab.png` });
+  // Interaction keeps the view alive with a keepalive; nothing else is ever sent upstream.
+  await viewer.getByTestId("echo-body").click();
+  await expect.poll(() => first.received).toEqual(['{"type":"keepalive"}']);
+  expect(echoes.flatMap(echo => echo.received).every(text => text === '{"type":"keepalive"}')).toBe(true);
+
+  // Closing releases the channel; another robot closes it too; leaving the tab closes the last one.
+  await viewer.getByRole("button", { name: "Canlı veriyi kapat" }).click();
+  await expect.poll(() => open().length).toBe(0);
+  await topicsRegion.getByRole("button", { name: "Canlı veri: /robot_alpha/battery_state" }).click();
+  await expect.poll(() => open().length).toBe(1);
+  expect(new URL(live().url).searchParams.get("topic")).toBe("/robot_alpha/battery_state");
+  await chips.getByRole("radio", { name: /beta/ }).click();
+  await expect.poll(() => open().length).toBe(0);
+  await expect(lifecycle).toContainText("inactive");
+  await expect(panel.getByTestId("tf-chain")).toContainText("→ yok →");
+  await topicsRegion.getByRole("button", { name: "Canlı veri: /robot_beta/scan" }).click();
+  await expect.poll(() => open().length).toBe(1);
+  await tabs.getByRole("tab", { name: "Sistem" }).click();
+  await expect.poll(() => open().length).toBe(0);
+  expect(writes).toEqual([]);
+});
+
+test("keeps browser-only settings for theme, density, motion, scene layers and startup, and resets them", async ({ page }) => {
+  const shots = process.env.C5_BROWSER_TEST_DIR ?? "/tmp/fleet-c5-browser-tests";
+  await page.route("**/api/ros", route => route.fulfill({ status: 404, json: { detail: "Not Found" } }));
+  await page.route("**/api/sim/batteries", route => route.fulfill({ status: 401, json: { detail: "Unauthorized" } }));
+  const writes: string[] = [];
+  page.on("request", request => { if (request.method() !== "GET") writes.push(`${request.method()} ${request.url()}`); });
+  let socket!: WebSocketRoute;
+  await feed(page, route => { socket = route; route.send(JSON.stringify(fixture)); });
+  // A stored value from another schema is ignored, not half-applied.
+  await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) {
+    sessionStorage.setItem("seeded", "1"); localStorage.setItem("fleet-c5-settings", JSON.stringify({ version: 9, theme: "neon" })); } });
+  await page.goto("/");
+  await expect.poll(() => !!socket).toBe(true);
+  const root = page.locator("html");
+  const tabs = page.getByRole("tablist", { name: "Panel sekmeleri" });
+  await expect(tabs.getByRole("tab", { name: "Genel görünüm" })).toHaveAttribute("aria-selected", "true");
+  await tabs.getByRole("tab", { name: "Ayarlar" }).click();
+  const panel = page.getByRole("region", { name: "Ayarlar", exact: true });
+  const language = panel.getByRole("radiogroup", { name: "Arayüz dili" });
+  await expect(language.getByRole("radio", { name: "Türkçe" })).toHaveAttribute("aria-checked", "true");
+  await expect(language.getByRole("radio", { name: "English" })).toBeEnabled();
+  await expect(root).toHaveAttribute("lang", "tr");
+  await expect(panel.getByRole("radiogroup", { name: "Tema" }).getByRole("radio", { name: "Sistem" })).toHaveAttribute("aria-checked", "true");
+
+  const about = panel.getByRole("region", { name: "Hakkında" });
+  await expect(about).toContainText(/Arayüz0\.1\.0 · \S+/);
+  await expect(about).toContainText("Backend oturumuc98d…6049");
+  await expect(about).toContainText("Şemav1");
+  await expect(about).toContainText("Görev girişikapalı");
+  await expect(about).toContainText("ROS gözlemikapalı");
+  await expect(about).toContainText("Batarya kontrolleriaçık");
+  await expect(about).toContainText("512 KB · 2,2 sn · 2/sn");
+
+  await panel.getByRole("radiogroup", { name: "Tema" }).getByRole("radio", { name: "Açık" }).click();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.screenshot({ path: `${shots}/settings-tab-light.png` });
+  await panel.getByRole("radiogroup", { name: "Tema" }).getByRole("radio", { name: "Koyu" }).click();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector(".card")!).backgroundColor)).not.toBe("rgb(255, 255, 255)");
+  await page.screenshot({ path: `${shots}/settings-tab-dark.png` });
+  await panel.getByRole("radiogroup", { name: "Yoğunluk" }).getByRole("radio", { name: "Sıkı" }).click();
+  await expect(root).toHaveAttribute("data-density", "compact");
+  await panel.getByRole("switch", { name: "Hareketi azalt" }).check();
+  await expect(root).toHaveAttribute("data-motion", "reduce");
+
+  // Scene preferences apply to the open scene; the footer keeps its own temporary switches.
+  await panel.getByRole("switch", { name: "Robot etiketleri" }).uncheck();
+  await expect(page.locator(".scene-viewport")).toHaveAttribute("data-labels", "off");
+  await panel.getByRole("switch", { name: "Nav2 planları" }).uncheck();
+  await expect(page.getByRole("checkbox", { name: /Gözlemlenen Nav2 planı/ })).not.toBeChecked();
+  await panel.getByRole("switch", { name: "Costmap" }).check();
+  await expect(page.getByRole("checkbox", { name: "Costmap katmanı" })).toBeChecked();
+  await panel.getByRole("switch", { name: "Düşük güç modu" }).check();
+  await expect(page.getByRole("checkbox", { name: "Düşük kalite" })).toBeChecked();
+
+  await panel.getByRole("radiogroup", { name: "Açılış sekmesi" }).getByRole("radio", { name: "Görevler" }).click();
+  await panel.getByRole("switch", { name: "Yeni görev alanı açık başlasın" }).check();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("fleet-c5-settings")!));
+  expect(stored).toMatchObject({ version: 1, language: "tr", theme: "dark", density: "compact", reduceMotion: true, startTab: "tasks",
+    composerOpen: true, scene: { labels: false, plans: false, costmap: true, lowPower: true, trails: true, follow: false } });
+
+  // A reload opens where the settings say, with the saved scene layers.
+  await page.reload();
+  await expect(tabs.getByRole("tab", { name: "Görevler" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Formu kapat" })).toBeVisible();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("checkbox", { name: "Costmap katmanı" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Gözlemlenen Nav2 planı/ })).not.toBeChecked();
+  await page.screenshot({ path: `${shots}/settings-dark-tasks.png` });
+
+  await tabs.getByRole("tab", { name: "Ayarlar" }).click();
+  await panel.getByRole("button", { name: "Sıfırla" }).click();
+  await expect(root).not.toHaveAttribute("data-motion", "reduce");
+  await expect(root).toHaveAttribute("data-density", "comfortable");
+  expect(await page.evaluate(() => localStorage.getItem("fleet-c5-settings"))).toBeNull();
+  await expect(panel.getByRole("switch", { name: "Robot etiketleri" })).toBeChecked();
+  await expect(page.locator(".scene-viewport")).not.toHaveAttribute("data-labels", "off");
+  expect(writes).toEqual([]);
+});
+
+test("switches the whole panel to English with English number formats, keeps it across reload and switches back", async ({ page }) => {
+  const shots = process.env.C5_BROWSER_TEST_DIR ?? "/tmp/fleet-c5-browser-tests";
+  await page.route("**/api/ros", route => route.fulfill({ status: 404, json: { detail: "Not Found" } }));
+  await page.route("**/api/sim/batteries", route => route.fulfill({ status: 401, json: { detail: "Unauthorized" } }));
+  const writes: string[] = [];
+  page.on("request", request => { if (request.method() !== "GET") writes.push(`${request.method()} ${request.url()}`); });
+  let socket!: WebSocketRoute;
+  await feed(page, route => { socket = route; route.send(JSON.stringify(fixture)); });
+  await page.goto("/");
+  await expect.poll(() => !!socket).toBe(true);
+  const root = page.locator("html");
+  // Turkish by default: decimal comma and the percent sign first.
+  await page.getByRole("tablist", { name: "Panel sekmeleri" }).getByRole("tab", { name: "Sistem" }).click();
+  await expect(page.getByRole("region", { name: "Görüntü boyutu" })).toContainText(/\/ 512 KB%\d+/);
+  await page.getByRole("tablist", { name: "Panel sekmeleri" }).getByRole("tab", { name: "Ayarlar" }).click();
+  await page.getByRole("radiogroup", { name: "Arayüz dili" }).getByRole("radio", { name: "English" }).click();
+
+  // The switch applies at once, without a reload.
+  await expect(root).toHaveAttribute("lang", "en");
+  const tabs = page.getByRole("tablist", { name: "Panel tabs" });
+  for (const name of ["Overview", "Tasks", "Robots", "Stations", "System", "ROS", "Settings"]) await expect(tabs.getByRole("tab", { name })).toBeVisible();
+  const panel = page.getByRole("region", { name: "Settings", exact: true });
+  await expect(panel.getByRole("radiogroup", { name: "Interface language" }).getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
+  for (const name of ["Language", "Appearance", "3D scene", "Startup", "About"]) await expect(panel.getByRole("region", { name })).toBeVisible();
+  const about = panel.getByRole("region", { name: "About" });
+  await expect(about).toContainText("Task ingressoff");
+  await expect(about).toContainText("512 KB · 2.2 s · 2/s");
+  await page.screenshot({ path: `${shots}/settings-english.png` });
+
+  await tabs.getByRole("tab", { name: "Robots" }).click();
+  await expect(page.getByRole("heading", { name: "Robots", level: 2 })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Tasks" }).click();
+  await expect(page.getByRole("button", { name: "New task" })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Stations" }).click();
+  await expect(page.getByRole("heading", { name: "Stations", level: 2 })).toBeVisible();
+  await tabs.getByRole("tab", { name: "System" }).click();
+  await expect(page.getByRole("region", { name: "Panel link" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Snapshot size" })).toContainText(/\/ 512 KB\d+%/);
+  await page.screenshot({ path: `${shots}/system-english.png` });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fleet-c5-settings")!).language)).toBe("en");
+
+  await page.reload();
+  await expect(root).toHaveAttribute("lang", "en");
+  await page.getByRole("tablist", { name: "Panel tabs" }).getByRole("tab", { name: "Settings" }).click();
+  await panel.getByRole("radiogroup", { name: "Interface language" }).getByRole("radio", { name: "Türkçe" }).click();
+  await expect(root).toHaveAttribute("lang", "tr");
+  await expect(page.getByRole("tablist", { name: "Panel sekmeleri" }).getByRole("tab", { name: "Ayarlar" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("region", { name: "Hakkında" })).toContainText("512 KB · 2,2 sn · 2/sn");
+  expect(writes).toEqual([]);
 });

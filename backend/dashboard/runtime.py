@@ -39,7 +39,13 @@ async def run(args, node):
                     await dispatcher.send_one()
                     await asyncio.sleep(.05)
 
-            async with publish_fleet(consumer, args.snapshot, fleet_config=config), AsyncExitStack() as extras:
+            speed_control = None
+            if config.fleet.warehouse_robot is not None:
+                from .speed_control import Nav2SpeedControl
+
+                speed_control = Nav2SpeedControl(node, config)
+            async with publish_fleet(consumer, args.snapshot, fleet_config=config,
+                                     speed_control=speed_control), AsyncExitStack() as extras:
                 if args.ros_monitor:
                     from .ros_monitor import RosMonitor, ros_server
 

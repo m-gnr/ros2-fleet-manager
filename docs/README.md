@@ -19,6 +19,8 @@ Kaynak önceliği bu dizinle değiştirilmez. Nihai belgenin açık çelişki ç
 
 ## Geliştirme
 
+- [C5 dolu alım ve bırakma noktalarında bekleme](validation/c5/transfer-point-wait-2026-12-05.md).
+
 - [C5 geçici sıkışmada bekleme ve yeniden planlama](validation/c5/traffic-recovery-2026-11-26.md).
 
 - [C5 253 costmap bandından kontrollü çıkış](validation/c5/followpath-clearance-2026-11-26.md).

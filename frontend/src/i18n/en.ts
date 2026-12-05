@@ -49,6 +49,10 @@ export const en = {
   // Operations.tsx
   "Batarya": "Battery",
   "Batarya SoC": "Battery SoC",
+  "Sürüş hız sınırı": "Driving speed limit",
+  "Hız ayarlanıyor": "Setting speed",
+  "Hız sınırı doğrulanamadı": "Speed limit could not be verified",
+  "Hız sınırını yeniden oku": "Read speed limit again",
   "Güncel": "Current",
   "Aktif Nav2 hedefiyle ilişki doğrulanmadı": "Link to the active Nav2 goal not verified",
   "Durum B": "State B",

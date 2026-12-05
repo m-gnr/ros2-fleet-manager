@@ -645,6 +645,16 @@
           "title": "Battery Models",
           "type": "object"
         },
+        "warehouse_robot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WarehouseRobot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "obstacle_sensor_models": {
           "patternProperties": {
             "^[A-Za-z_][A-Za-z0-9_]*$": {
@@ -1635,6 +1645,45 @@
         "bays"
       ],
       "title": "WarehouseRack",
+      "type": "object"
+    },
+    "WarehouseRobot": {
+      "additionalProperties": false,
+      "properties": {
+        "chassis_scale": {
+          "exclusiveMinimum": 0,
+          "title": "Chassis Scale",
+          "type": "number"
+        },
+        "footprint_radius_m": {
+          "exclusiveMinimum": 0,
+          "title": "Footprint Radius M",
+          "type": "number"
+        },
+        "min_speed_m_s": {
+          "exclusiveMinimum": 0,
+          "title": "Min Speed M S",
+          "type": "number"
+        },
+        "default_speed_m_s": {
+          "exclusiveMinimum": 0,
+          "title": "Default Speed M S",
+          "type": "number"
+        },
+        "max_speed_m_s": {
+          "exclusiveMinimum": 0,
+          "title": "Max Speed M S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "chassis_scale",
+        "footprint_radius_m",
+        "min_speed_m_s",
+        "default_speed_m_s",
+        "max_speed_m_s"
+      ],
+      "title": "WarehouseRobot",
       "type": "object"
     },
     "WarehouseSource": {

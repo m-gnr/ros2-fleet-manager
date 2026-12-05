@@ -106,6 +106,10 @@ Bölgeye eklenen isteğe bağlı `callout` noktası map çerçevesinde etiketin 
 
 [30 × 18 m profili](../config/fleet.warehouse-30x18.yaml) aynı sözleşmenin yeni bir örneğidir. 20 × 12 m ve 12 × 8 m dosyaları ayrı profil olarak korunur. `width` ve `depth` çevre boyutlarını bir kez tanımlar. `grid_m` değişmemiştir.
 
+30 × 18 m demo profilindeki `fleet.warehouse_robot`, üç robotun Gazebo şasi ölçeğini ve Nav2 hız sınırlarını belirler. `chassis_scale: 1.50`, mevcut şasi görselini ve çarpışma kutusunu üç eksende %50 büyütür. Son ölçüler 0,75 × 0,45 × 0,15 m'dir. Şasi ataleti ölçeğin karesiyle çarpılır. Yan sensörlerin yatay konumları aynı oranda ölçeklenir. Panel, aynı katsayıyı mevcut Burger modeline uygular ve yükü Executor telemetrisine göre gösterir.
+
+`footprint_radius_m` metre cinsinden yerel ve küresel costmap yarıçapıdır. Aynı değer peer robot katmanına ve kaçış hesabına aktarılır. Statik yaklaşma doğrulaması bu değerle `warehouse.approach_clearance_m` değerinin büyüğünü kullanır. `min_speed_m_s`, `default_speed_m_s` ve `max_speed_m_s` doğrusal sürüş sınırlarıdır. Demo Nav2 başlarken 0,30 m/s kullanır. Operatör 0,15–0,50 m/s arasında robot başına sınır seçebilir. Velocity smoother üst sınırı profildeki maksimumdur. Bu ayarlar için canlı Gazebo/Nav2 doğrulaması **henüz yapılmadı**. [API sözleşmesi](design/c5-readonly-api.md#simülasyon-robot-hızı)
+
 | Alan | Birim / anlam | Doğrulama |
 |---|---|---|
 | `aisles[].role` | `main`, `cross`, `access` | Ana koridor en az 1,75 m, enine geçit en az 1,50 m |

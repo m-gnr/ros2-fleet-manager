@@ -834,7 +834,7 @@ flowchart TD
 
 **Test / kanıt:** [test_clear_robot_error_client.py](../../tests/test_clear_robot_error_client.py) · [test_executor_state_machine.py](../../tests/test_executor_state_machine.py)
 
-**Sınır / fark:** C5 depo ağacındaki bekleme ve yeniden planlama IMPLEMENTED. Etkin Nav2 hedefi ve taşıma kimliği korunur. [C5 kurtarma doğrulaması](../validation/c5/traffic-recovery-2026-11-26.md). ROS node, ClearRobotError isteğinde duruşu odometriyle denetler. Saf state machine çağrısında odometri verilmezse bu kontrol atlanabilir. Kaynak kurtarma için FM ayrıca operatör isteği ve fiziksel ayrılma kanıtı arar. [İstasyon kurtarma sözleşmesi](../design/c3-2-sqlite-outbox.md#istasyon-bırakma-ve-blocked-kurtarma)
+**Sınır / fark:** C5 depo ağacındaki bekleme ve yeniden planlama IMPLEMENTED. Dolu alım ve bırakma noktasında bekleme IMPLEMENTED, canlı davranış UNVERIFIED. Etkin Nav2 hedefi ve taşıma kimliği korunur. [C5 kurtarma doğrulaması](../validation/c5/traffic-recovery-2026-11-26.md) · [Transfer noktası bekleme kaydı](../validation/c5/transfer-point-wait-2026-12-05.md). ROS node, ClearRobotError isteğinde duruşu odometriyle denetler. Saf state machine çağrısında odometri verilmezse bu kontrol atlanabilir. Kaynak kurtarma için FM ayrıca operatör isteği ve fiziksel ayrılma kanıtı arar. [İstasyon kurtarma sözleşmesi](../design/c3-2-sqlite-outbox.md#istasyon-bırakma-ve-blocked-kurtarma)
 
 ![FAILED / ERROR ve operatör kurtarma](svg/failure-operator-recovery.svg)
 
@@ -849,6 +849,11 @@ flowchart TD
  A(["Hata / belirsizlik"]):::terminal --> TYPE{"Hangi aşama?"}:::decision
  TYPE -->|"Atama öncesi rota yok"| Q["Adayı ele; görev kuyrukta"]:::wait
  TYPE -->|"İletişim timeout / oturum değişimi"| W["Uyarı / güvenli blokaj<br/>Otomatik FAILED / ERROR yok"]:::wait
+ TYPE -->|"Alım veya bırakma hedefi dolu"| TRANSFER["Takibi durdur ve noktanın açılmasını bekle<br/>Canlı doğrulama açık"]:::wait
+ TRANSFER -->|"Nokta açık ve duruş teyitli"| TRANSFER_PLAN["Aynı Nav2 hedefine yeniden planla"]:::nav
+ TRANSFER_PLAN -->|"Başarı"| CONT
+ TRANSFER -->|"Bekleme süresi doldu"| E
+ TRANSFER_PLAN -->|"Terminal Nav2 hatası"| E
  TYPE -->|"C5 depo ağacında FollowPath abort"| WAIT["En çok 2 kez 3–5 sim-s bekle<br/>Aynı hedefe yeniden planla"]:::wait
  WAIT --> ROUTE{"Rota tamamlandı mı?"}:::decision
  ROUTE -->|"Evet"| CONT["Aynı ExecuteTask ve faz akışı sürer"]:::executor

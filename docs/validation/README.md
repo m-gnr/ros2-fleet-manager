@@ -23,6 +23,7 @@ Kod blokları geçmişte çalıştırılan komutları ve alınan çıktıları a
 
 | Kayıt | Kapsam ve sonuç |
 |---|---|
+| [Dolu alım ve bırakma noktalarında bekleme](c5/transfer-point-wait-2026-12-05.md) | B2 hata zinciri kullanıcı koşusunda doğrulandı. Bekleme eklentisinin canlı kabulü açık. |
 | [Geçici sıkışmada bekleme ve yeniden planlama](c5/traffic-recovery-2026-11-26.md) · [Komutlar](c5/traffic-recovery-commands-2026-11-26.md) | **DOĞRULANDI.** Kontrollü takılmadan sonra bekleme, yeniden plan ve aynı görevin tamamlanması. |
 | [253 costmap bandından kontrollü çıkış](c5/followpath-clearance-2026-11-26.md) | Canlı Beta–Gamma karşılaşmasında 0,271 m kaçış, yeniden plan, sıfır temas. |
 | [FollowPath kaçışı](c5/followpath-escape-2026-11-26.md) · [Komutlar](c5/followpath-escape-commands-2026-11-26.md) · [Beta–Gamma karşılaşması](c5/followpath-escape-peer-encounter-2026-11-26.md) · [Komutlar](c5/followpath-escape-peer-encounter-commands-2026-11-26.md) | Kaçış eklentisinin geliştirme ve karşılaşma koşuları. |

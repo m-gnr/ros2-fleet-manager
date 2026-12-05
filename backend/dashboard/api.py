@@ -1,4 +1,4 @@
-"""Read-only ASGI surface for the private latest-value feed."""
+"""Local ASGI surface for the fleet feed and dashboard controls."""
 import argparse
 import os
 import asyncio
@@ -268,7 +268,7 @@ def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene
         compatible = (snapshot.map_frame == fleet_config.warehouse.frame_id
                       and len(snapshot.stations) == len(expected) and actual == expected
                       and {robot.robot_id for robot in snapshot.robots} == {robot.id for robot in fleet_config.robots})
-        return {**envelope(snapshot, "layout", fleet_config.warehouse.scene_payload() if compatible else None),
+        return {**envelope(snapshot, "layout", fleet_config.warehouse_scene_payload() if compatible else None),
                 "profile_mismatch": not compatible, "profile_digest": profile_digest(fleet_config)}
 
     @app.get("/api/warehouse-layout")
@@ -360,6 +360,52 @@ def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene
         app.add_api_route("/api/tasks", submit_task, methods=["POST"])
         app.add_api_route("/api/tasks/{task_id}/cancel", cancel_task, methods=["POST"])
         app.add_api_route("/api/tasks/{task_id}/trace", task_trace, methods=["GET"])
+
+    if task_socket is not None and fleet_config is not None and fleet_config.fleet.warehouse_robot is not None:
+        from .speed_control import SpeedChange, SpeedRequest
+        from .task_ingress import send_task
+
+        async def robot_speed(robot_id, change=None):
+            snapshot = current()
+            robot = next((record for record in snapshot.robots if record.robot_id == robot_id), None)
+            if robot is None:
+                raise HTTPException(404, "Unknown robot")
+            if change is not None and (change.source_session_id != snapshot.source_session_id
+                                       or robot.telemetry != "LIVE"):
+                raise HTTPException(409, "Robot or fleet session unavailable")
+            command = SpeedRequest(action="speed", robot_id=robot_id, source_session_id=snapshot.source_session_id,
+                                   speed_m_s=change.speed_m_s if change else None)
+            try:
+                answer = await asyncio.wait_for(send_task(task_socket, command), timeout=5.5)
+            except (OSError, ValueError, asyncio.TimeoutError) as error:
+                raise HTTPException(503, "Nav2 speed limit unavailable") from error
+            if "error" in answer:
+                status = {"UNKNOWN_ROBOT": 404, "OUT_OF_RANGE": 422, "SESSION_CHANGED": 409,
+                          "BUSY": 409, "REJECTED": 409}.get(answer["error"], 503)
+                raise HTTPException(status, answer["error"])
+            if (answer.get("source_session_id") != current().source_session_id
+                    or answer.get("robot_id") != robot_id):
+                raise HTTPException(409, "Fleet session changed")
+            return answer
+
+        @app.get("/api/robots/{robot_id}/speed")
+        async def get_robot_speed(robot_id: str):
+            return await robot_speed(robot_id)
+
+        @app.post("/api/robots/{robot_id}/speed")
+        async def set_robot_speed(robot_id: str, request: Request):
+            if request.headers.get("origin") not in origins or request.headers.get("content-type") != "application/json":
+                raise HTTPException(403, "Exact browser origin and JSON content type required")
+            raw = bytearray()
+            async for chunk in request.stream():
+                raw.extend(chunk)
+                if len(raw) > 512:
+                    raise HTTPException(413, "Speed request too large")
+            try:
+                change = SpeedChange.model_validate_json(bytes(raw))
+            except ValidationError as error:
+                raise HTTPException(422, "Invalid speed request") from error
+            return await robot_speed(robot_id, change)
 
     ros_topics = {}
     echo_clients = 0

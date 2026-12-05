@@ -5,6 +5,11 @@ flowchart TD
  A(["Hata / belirsizlik"]):::terminal --> TYPE{"Hangi aşama?"}:::decision
  TYPE -->|"Atama öncesi rota yok"| Q["Adayı ele; görev kuyrukta"]:::wait
  TYPE -->|"İletişim timeout / oturum değişimi"| W["Uyarı / güvenli blokaj<br/>Otomatik FAILED / ERROR yok"]:::wait
+ TYPE -->|"Alım veya bırakma hedefi dolu"| TRANSFER["Takibi durdur ve noktanın açılmasını bekle<br/>Canlı doğrulama açık"]:::wait
+ TRANSFER -->|"Nokta açık ve duruş teyitli"| TRANSFER_PLAN["Aynı Nav2 hedefine yeniden planla"]:::nav
+ TRANSFER_PLAN -->|"Başarı"| CONT
+ TRANSFER -->|"Bekleme süresi doldu"| E
+ TRANSFER_PLAN -->|"Terminal Nav2 hatası"| E
  TYPE -->|"C5 depo ağacında FollowPath abort"| WAIT["En çok 2 kez 3–5 sim-s bekle<br/>Aynı hedefe yeniden planla"]:::wait
  WAIT --> ROUTE{"Rota tamamlandı mı?"}:::decision
  ROUTE -->|"Evet"| CONT["Aynı ExecuteTask ve faz akışı sürer"]:::executor

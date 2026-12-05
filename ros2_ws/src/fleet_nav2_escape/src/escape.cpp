@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "behaviortree_cpp_v3/bt_factory.h"
+#include "behaviortree_cpp_v3/decorator_node.h"
 #include "clearance.hpp"
 #include "nav2_behavior_tree/plugins/action/follow_path_action.hpp"
 #include "nav2_msgs/action/compute_path_to_pose.hpp"
@@ -103,6 +104,200 @@ public:
 
 private:
   rclcpp::Node::SharedPtr node_;
+};
+
+class FleetWaitForTransferPoint : public BT::DecoratorNode
+{
+public:
+  FleetWaitForTransferPoint(const std::string & name, const BT::NodeConfiguration & conf)
+  : BT::DecoratorNode(name, conf),
+    node_(conf.blackboard->get<rclcpp::Node::SharedPtr>("node")),
+    tf_(conf.blackboard->get<std::shared_ptr<tf2_ros::Buffer>>("tf_buffer")),
+    self_(getInput<unsigned>("self_index").value())
+  {
+    std::istringstream coordinates(getInput<std::string>("transfer_points").value());
+    for (Point point; coordinates >> point.x >> point.y;) {
+      transfer_points_.push_back(point);
+    }
+    group_ = node_->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive, false);
+    executor_.add_callback_group(group_, node_->get_node_base_interface());
+    rclcpp::SubscriptionOptions options;
+    options.callback_group = group_;
+    const auto topics = split_port(getInput<std::string>("physical_topics").value());
+    std::vector<double> radii;
+    for (const auto & radius : split_port(getInput<std::string>("physical_radii").value())) {
+      radii.push_back(std::stod(radius));
+    }
+    if (self_ >= radii.size()) {
+      throw std::invalid_argument("Invalid transfer wait robot index");
+    }
+    blocking_peers_.resize(radii.size());
+    fleet_.subscribe(*node_, topics, radii,
+      split_port(getInput<std::string>("physical_hulls").value(), '|'), options);
+    odom_sub_ = node_->create_subscription<nav_msgs::msg::Odometry>(
+      getInput<std::string>("odom_topic").value(), rclcpp::SensorDataQoS().keep_last(1),
+      [this](nav_msgs::msg::Odometry::ConstSharedPtr odom) {odom_ = std::move(odom);}, options);
+  }
+
+  static BT::PortsList providedPorts()
+  {
+    return {
+      BT::InputPort<Pose>("goal"), BT::OutputPort<std::string>("aborted"),
+      BT::InputPort<std::string>("transfer_points"), BT::InputPort<std::string>("odom_topic"),
+      BT::InputPort<std::string>("physical_topics"), BT::InputPort<std::string>("physical_radii"),
+      BT::InputPort<std::string>("physical_hulls"), BT::InputPort<unsigned>("self_index")
+    };
+  }
+
+  Status tick() override
+  {
+    const auto goal = getInput<Pose>("goal");
+    if (!goal || goal.value().header.frame_id != "map" ||
+      !std::any_of(transfer_points_.begin(), transfer_points_.end(), [&](const Point & point) {
+        return distance(point, goal.value().pose.position) <= point_tolerance;
+      }))
+    {
+      // An empty goal cannot participate in a wait. Leave standard handling to Nav2.
+      reset_wait();
+      return child_node_->executeTick();
+    }
+    const auto & target = goal.value().pose.position;
+    const auto now = node_->now();
+    if (waiting_since_ && distance(target, waiting_target_) > point_tolerance) {
+      reset_wait();
+    }
+
+    const auto state = occupancy(target, now);
+    if (!waiting_since_ && state != Occupancy::occupied) {
+      const auto result = child_node_->executeTick();
+      if (result != Status::FAILURE || occupancy(target, node_->now()) != Occupancy::occupied) {
+        return result;
+      }
+    }
+    if (!waiting_since_) {
+      haltChild();
+      setOutput("aborted", std::string("none"));
+      waiting_since_ = node_->now();
+      wall_deadline_ = Clock::now() + 60s;
+      waiting_target_ = target;
+      RCLCPP_INFO(node_->get_logger(), "FLEET_TRANSFER_WAIT x=%.3f y=%.3f", target.x, target.y);
+      return Status::RUNNING;
+    }
+
+    if (now < *waiting_since_ || (now - *waiting_since_).seconds() >= 30.0 ||
+      Clock::now() >= wall_deadline_)
+    {
+      RCLCPP_WARN(node_->get_logger(), "FLEET_TRANSFER_WAIT_TIMEOUT x=%.3f y=%.3f", target.x, target.y);
+      reset_wait();
+      return Status::FAILURE;
+    }
+    if (state != Occupancy::clear || !stopped(now)) {
+      return Status::RUNNING;
+    }
+    reset_wait();
+    RCLCPP_INFO(node_->get_logger(), "FLEET_TRANSFER_CLEAR x=%.3f y=%.3f", target.x, target.y);
+    return child_node_->executeTick();
+  }
+
+  void halt() override
+  {
+    reset_wait();
+    BT::DecoratorNode::halt();
+  }
+
+private:
+  enum class Occupancy {clear, occupied, unknown};
+  static constexpr double point_tolerance = 0.001;
+
+  void reset_wait()
+  {
+    waiting_since_.reset();
+    std::fill(blocking_peers_.begin(), blocking_peers_.end(), false);
+  }
+
+  std::optional<double> target_distance(
+    const PhysicalRobot & robot, const Point & target, const rclcpp::Time & now) const
+  {
+    if (!robot.pose || !recent(robot.pose->header.stamp, now, 0.30) ||
+      Clock::now() - robot.received > 650ms)
+    {
+      return std::nullopt;
+    }
+    auto position = robot.pose->pose.position;
+    if (robot.pose->header.frame_id != "map") {
+      try {
+        position = transform_point(position, tf_->lookupTransform(
+            "map", robot.pose->header.frame_id, rclcpp::Time(robot.pose->header.stamp)));
+      } catch (const tf2::TransformException &) {
+        return std::nullopt;
+      }
+    }
+    const double gap = distance(target, position);
+    return std::isfinite(gap) ? std::optional<double>{gap} : std::nullopt;
+  }
+
+  Occupancy occupancy(const Point & target, const rclcpp::Time & now)
+  {
+    executor_.spin_some();
+    const auto robots = fleet_.snapshot();
+    const auto own_gap = target_distance(robots[self_], target, now);
+    bool all_known = own_gap.has_value();
+    bool occupied = false;
+    for (size_t i = 0; i < robots.size(); ++i) {
+      if (i == self_) {
+        continue;
+      }
+      const auto gap = target_distance(robots[i], target, now);
+      all_known &= gap.has_value();
+      if (!gap) {
+        continue;
+      }
+      if (blocking_peers_[i]) {
+        // After yielding, wait until the blocker also clears our approach footprint.
+        blocking_peers_[i] = *gap <= robots[i].radius + robots[self_].radius;
+        occupied |= blocking_peers_[i];
+        continue;
+      }
+      if (*gap > robots[i].radius) {
+        continue;
+      }
+      // If both robots are already at the point, let the closer robot finish first.
+      const bool self_first = own_gap && *own_gap <= robots[self_].radius &&
+        (*own_gap + point_tolerance < *gap ||
+        (std::abs(*own_gap - *gap) <= point_tolerance && self_ < i));
+      if (!self_first) {
+        blocking_peers_[i] = true;
+        occupied = true;
+      }
+    }
+    if (occupied) {
+      return Occupancy::occupied;
+    }
+    return all_known ? Occupancy::clear : Occupancy::unknown;
+  }
+
+  bool stopped(const rclcpp::Time & now) const
+  {
+    if (!odom_ || !recent(odom_->header.stamp, now, 0.30)) {
+      return false;
+    }
+    const auto & twist = odom_->twist.twist;
+    return std::hypot(twist.linear.x, twist.linear.y) <= 0.01 && std::abs(twist.angular.z) <= 0.01;
+  }
+
+  rclcpp::Node::SharedPtr node_;
+  std::shared_ptr<tf2_ros::Buffer> tf_;
+  size_t self_;
+  std::vector<Point> transfer_points_;
+  std::vector<bool> blocking_peers_;
+  rclcpp::CallbackGroup::SharedPtr group_;
+  rclcpp::executors::SingleThreadedExecutor executor_;
+  PhysicalFleet fleet_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
+  nav_msgs::msg::Odometry::ConstSharedPtr odom_;
+  std::optional<rclcpp::Time> waiting_since_;
+  Clock::time_point wall_deadline_;
+  Point waiting_target_;
 };
 
 // All warehouse navigators run in one simulation container. A dirty file keeps
@@ -787,5 +982,6 @@ BT_REGISTER_NODES(factory)
 {
   factory.registerNodeType<fleet_nav2_escape::FleetFollowPath>("FleetFollowPath");
   factory.registerNodeType<fleet_nav2_escape::FleetWaitForRoute>("FleetWaitForRoute");
+  factory.registerNodeType<fleet_nav2_escape::FleetWaitForTransferPoint>("FleetWaitForTransferPoint");
   factory.registerNodeType<fleet_nav2_escape::FleetEscape>("FleetEscape");
 }

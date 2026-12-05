@@ -52,12 +52,18 @@ def sensor_contracts(cfg, robot):
     if robot.obstacle_sensor_model is None:
         return []
     model = cfg.fleet.obstacle_sensor_models[robot.obstacle_sensor_model]
+    warehouse_robot = cfg.fleet.warehouse_robot
+    scale = warehouse_robot.chassis_scale if warehouse_robot is not None else 1.0
     result = []
     for mount in model.mounts:
+        x, y, z = mount.position_m
+        position = [x * scale, y * scale, z]
+        orientation = [0., 0., mount.yaw_rad]
         beam = mv(rotation(0,0,mount.yaw_rad), model.beam_origin_m)
         result.append(dict(id=mount.id, link='obstacle_'+mount.id, topic=robot.namespace+'/obstacle_'+mount.id,
             frame=robot.id+'/obstacle_'+mount.id+'/lidar',
-            base_pose=[a+b for a,b in zip(mount.position_m,beam)]+[0.,0.,mount.yaw_rad]))
+            mount_pose=position+orientation,
+            base_pose=[a+b for a,b in zip(position,beam)]+orientation))
     return result
 
 
@@ -81,9 +87,9 @@ def install_sensors(tree, cfg, robot, radius):
         return []
     assembly = cfg.fleet.obstacle_sensor_models[robot.obstacle_sensor_model]
     evidence = [dict(robot=robot.id,existing_collision=name,sphere_radius_m=bound,clearance_m=radius-bound) for name,_,bound in old]
-    for mount, contract in zip(assembly.mounts,sensor_contracts(cfg,robot),strict=True):
+    for contract in sensor_contracts(cfg, robot):
         link = ET.SubElement(model,'link',name=contract['link'])
-        ET.SubElement(link,'pose').text=' '.join(map(str,mount.position_m+[0.,0.,mount.yaw_rad]))
+        ET.SubElement(link,'pose').text=' '.join(map(str,contract['mount_pose']))
         inertial = ET.SubElement(link,'inertial')
         mass = assembly.case_mass_kg+assembly.head_mass_kg
         com = [assembly.head_mass_kg*v/mass for v in assembly.head_center_m]
@@ -116,11 +122,11 @@ def install_sensors(tree, cfg, robot, radius):
                 if tag=='collision':collision=element
             center,matrix=compose(pose(link),pose(collision));bound,aabb=shape_bound(collision.find('geometry'),center,matrix)
             if bound > radius+1e-12:
-                raise ValueError(f'{robot.id}/{mount.id}/{name}: finite housing exceeds navigation sphere')
+                raise ValueError(f'{robot.id}/{contract["id"]}/{name}: finite housing exceeds navigation sphere')
             # Disjoint conservative AABBs prove no positive-volume penetration into old geometry.
             overlaps = [oid for oid,other,_ in old if all(min(a[1],b[1])-max(a[0],b[0])>1e-10 for a,b in zip(aabb,other))]
-            if overlaps:raise ValueError(f'{robot.id}/{mount.id}/{name}: housing overlap with {overlaps}')
-            evidence.append(dict(robot=robot.id,mount=mount.id,piece=name,sphere_radius_m=bound,clearance_m=radius-bound))
+            if overlaps:raise ValueError(f'{robot.id}/{contract["id"]}/{name}: housing overlap with {overlaps}')
+            evidence.append(dict(robot=robot.id,mount=contract['id'],piece=name,sphere_radius_m=bound,clearance_m=radius-bound))
             old.append((contract['link']+'/'+name,aabb,bound))
         sensor=ET.SubElement(link,'sensor',name='lidar',type='gpu_lidar')
         ET.SubElement(sensor,'pose').text=' '.join(map(str,assembly.beam_origin_m+[0.,0.,0.]))

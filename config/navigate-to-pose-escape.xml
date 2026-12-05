@@ -4,15 +4,20 @@
       <Sequence>
         <SetBlackboard output_key="aborted_follow" value="none"/>
         <RecoveryNode number_of_retries="2" name="WaitAndReplan">
-          <PipelineSequence name="NavigateWithReplanning">
-            <RateController hz="1.0">
-              <RecoveryNode number_of_retries="1" name="ComputePathToPose">
-                <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" server_timeout="500"/>
-                <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap" server_timeout="500"/>
-              </RecoveryNode>
-            </RateController>
-            <FleetFollowPath path="{path}" controller_id="FollowPath" goal_checker_id="general_goal_checker" aborted="{aborted_follow}" server_timeout="500"/>
-          </PipelineSequence>
+          <FleetWaitForTransferPoint goal="{goal}" aborted="{aborted_follow}"
+            transfer_points="@TRANSFER_POINTS@" odom_topic="@ODOM_TOPIC@"
+            physical_topics="@PHYSICAL_TOPICS@" physical_radii="@PHYSICAL_RADII@"
+            physical_hulls="@PHYSICAL_HULLS@" self_index="@SELF_INDEX@">
+            <PipelineSequence name="NavigateWithReplanning">
+              <RateController hz="1.0">
+                <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+                  <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" server_timeout="500"/>
+                  <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap" server_timeout="500"/>
+                </RecoveryNode>
+              </RateController>
+              <FleetFollowPath path="{path}" controller_id="FollowPath" goal_checker_id="general_goal_checker" aborted="{aborted_follow}" server_timeout="500"/>
+            </PipelineSequence>
+          </FleetWaitForTransferPoint>
           <Sequence name="WaitAfterFollowPathAbort">
             <FleetWaitForRoute aborted="{aborted_follow}"/>
             <Wait wait_duration="@TRAFFIC_WAIT_SEC@" server_timeout="500"/>

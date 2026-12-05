@@ -116,11 +116,26 @@ class PerceptionSafety(Contract):
         return self
 
 
+class WarehouseRobot(Contract):
+    chassis_scale: Positive
+    footprint_radius_m: Positive
+    min_speed_m_s: Positive
+    default_speed_m_s: Positive
+    max_speed_m_s: Positive
+
+    @model_validator(mode="after")
+    def compatible_limits(self):
+        if not self.min_speed_m_s <= self.default_speed_m_s <= self.max_speed_m_s:
+            raise ValueError("warehouse_robot requires min_speed <= default_speed <= max_speed")
+        return self
+
+
 class Fleet(Contract):
     name: Text
     map_path: Text = Field(description="Map YAML relative to this file, or 'warehouse:generated'.")
     use_sim_time: Literal[True]
     battery_models: Annotated[dict[Identifier, BatteryModel], Field(min_length=1)]
+    warehouse_robot: WarehouseRobot | None = Field(default_factory=lambda: None)
     obstacle_sensor_models: dict[Identifier, ObstacleSensorAssembly] = Field(default_factory=dict)
     perception_safety: PerceptionSafety | None = Field(default_factory=lambda: None)
     nav2_escape_radius_m: Annotated[float, Field(gt=0.5, le=1.0)] | None = Field(
@@ -202,8 +217,20 @@ class FleetConfig(Contract):
     policies: Policies
     warehouse: WarehouseLayout | None = Field(default_factory=lambda: None)
 
+    def warehouse_scene_payload(self):
+        if self.warehouse is None:
+            return None
+        layout = self.warehouse.scene_payload()
+        if self.fleet.warehouse_robot is not None:
+            layout["robot_chassis_scale"] = self.fleet.warehouse_robot.chassis_scale
+        return layout
+
     @model_validator(mode="after")
     def references_and_ownership(self):
+        if self.fleet.warehouse_robot is not None and (
+            self.warehouse is None or self.fleet.map_path != "warehouse:generated"
+        ):
+            raise ValueError("warehouse_robot requires a generated warehouse")
         for field in ("id", "name", "namespace", "nav2_action_name"):
             values = [getattr(robot, field) for robot in self.robots]
             if len(set(values)) != len(values):

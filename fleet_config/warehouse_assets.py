@@ -141,6 +141,14 @@ def configure_escape(params, config, robot, out, radius, radii, hulls):
     # Stagger replans while keeping the wait bounded for larger fleet profiles.
     tree.find(".//Wait").set("wait_duration", str(3 + self_index % 3))
     physical_hulls = [";".join(map(str, hulls[r.id])) for r in config.robots]
+    physical_ports = dict(
+        physical_topics=";".join(physical_topics), physical_radii=";".join(map(str, physical_radii)),
+        self_index=str(self_index), physical_hulls="|".join(physical_hulls), odom_topic=navigator["odom_topic"],
+    )
+    transfer_points = " ".join(
+        str(coordinate) for point in config.warehouse.transfer_points for coordinate in (point.pose.x, point.pose.y)
+    )
+    tree.find(".//FleetWaitForTransferPoint").attrib.update(transfer_points=transfer_points, **physical_ports)
     controller = params["controller_server"]["ros__parameters"]
     controller["controller_plugins"].append("FleetClearance")
     controller["FleetClearance"] = dict(
@@ -153,21 +161,33 @@ def configure_escape(params, config, robot, out, radius, radii, hulls):
         yaw_goal_tolerance=0.18, trans_stopped_velocity=0.01, rot_stopped_velocity=0.01,
     )
     escape.attrib.update(radius=str(radius), footprint=str(footprint),
-                         physical_topics=";".join(physical_topics),
-                         physical_radii=";".join(map(str, physical_radii)), self_index=str(self_index),
-                         physical_hulls="|".join(physical_hulls),
-                         base_frame=navigator["robot_base_frame"], odom_topic=navigator["odom_topic"],
+                         base_frame=navigator["robot_base_frame"],
                          # A Docker Desktop host bind mount does not serialize flock.
-                         lease="/tmp/fleet-nav2-escape.lock")
+                         lease="/tmp/fleet-nav2-escape.lock", **physical_ports)
     bt_path = out.resolve() / f"escape-{robot.id}.xml"
     tree.write(bt_path, encoding="utf-8")
     navigator["default_nav_to_pose_bt_xml"] = str(bt_path)
     navigator["plugin_lib_names"].append("fleet_escape_bt_nodes")
 
 
+def scale_chassis(model, scale):
+    base = model.find('link[@name="base_link"]')
+    collision_size = base.find('collision[@name="body"]/geometry/box/size')
+    new_size = " ".join(f"{float(value) * scale:.9g}" for value in collision_size.text.split())
+    collision_size.text = new_size
+    base.find('visual[@name="body"]/geometry/box/size').text = new_size
+
+    # With fixed mass, a uniform scale changes the inertia by the square of the scale.
+    inertia = base.find("inertial/inertia")
+    for axis in ("ixx", "iyy", "izz"):
+        element = inertia.find(axis)
+        element.text = f"{float(element.text) * scale ** 2:.9g}"
+
+
 def generate(path, out, scenario="delivery", *, peer_awareness=False, warehouse_escape=False):
     config = load_config(path)
     layout = config.warehouse
+    warehouse_robot = config.fleet.warehouse_robot
     if layout is None:
         raise ValueError("fleet profile has no warehouse")
     escape_radius = config.fleet.nav2_escape_radius_m if warehouse_escape else None
@@ -215,17 +235,21 @@ def generate(path, out, scenario="delivery", *, peer_awareness=False, warehouse_
     envelope_evidence = []
     radii = {}
     for robot in config.robots:
-        raw = yaml.safe_load(re.sub(r'@[A-Z_]+@', '0', (path.parent/robot.nav2_params_path).read_text()))
-        radius = raw['local_costmap']['local_costmap']['ros__parameters'].get('robot_radius')
-        global_radius = raw['global_costmap']['global_costmap']['ros__parameters'].get('robot_radius')
-        if peer_awareness:
+        model = tree.find(f'.//model[@name="{robot.id}"]')
+        if warehouse_robot is None:
+            raw = yaml.safe_load(re.sub(r'@[A-Z_]+@', '0', (path.parent/robot.nav2_params_path).read_text()))
+            radius = raw['local_costmap']['local_costmap']['ros__parameters'].get('robot_radius')
+            global_radius = raw['global_costmap']['global_costmap']['ros__parameters'].get('robot_radius')
+        else:
+            scale_chassis(model, warehouse_robot.chassis_scale)
+            radius = global_radius = warehouse_robot.footprint_radius_m
+        if peer_awareness or warehouse_robot is not None:
             if radius != global_radius or radius is None or radius <= 0:
                 raise ValueError('peer observations require matching explicit Nav2 robot_radius')
             radii[robot.id] = float(radius)
             # Verify the generated collision assembly, including sensor housings,
             # is enclosed; a convenient Nav2 radius alone is not geometry proof.
             if robot.obstacle_sensor_model is None:
-                model = tree.find(f'.//model[@name="{robot.id}"]')
                 for link in model.findall('link'):
                     for collision in link.findall('collision'):
                         center, matrix = compose(pose(link), pose(collision))
@@ -260,9 +284,19 @@ def generate(path, out, scenario="delivery", *, peer_awareness=False, warehouse_
             text = text.replace(f"@{field}@", str(value))
         params = yaml.safe_load(text)
         params["map_server"]["ros__parameters"]["yaml_filename"] = str(out.resolve() / "map.yaml")
+        if warehouse_robot is not None:
+            controller = params["controller_server"]["ros__parameters"]["FollowPath"]
+            controller["max_vel_x"] = controller["max_speed_xy"] = warehouse_robot.default_speed_m_s
+            smoother = params["velocity_smoother"]["ros__parameters"]
+            smoother["max_velocity"][0] = warehouse_robot.max_speed_m_s
         for layer in ("local_costmap", "global_costmap"):
             cost = params[layer][layer]["ros__parameters"]
             cost["resolution"] = resolution
+            if warehouse_robot is not None:
+                radius = warehouse_robot.footprint_radius_m
+                inflation = cost["inflation_layer"]
+                cost["robot_radius"] = radius
+                inflation["inflation_radius"] = max(inflation["inflation_radius"], radius + resolution)
             if "static_layer" not in cost:
                 cost["plugins"].insert(0, "static_layer")
                 cost["static_layer"] = {"plugin":"nav2_costmap_2d::StaticLayer",
@@ -274,7 +308,7 @@ def generate(path, out, scenario="delivery", *, peer_awareness=False, warehouse_
         if escape_radius is not None:
             configure_escape(params, config, configured_robot, out, escape_radius, radii, hulls)
         (out / f"nav2-{name}.yaml").write_text(yaml.safe_dump(params, sort_keys=False))
-    (out / "scene.json").write_text(json.dumps(layout.scene_payload(), ensure_ascii=False, indent=2)+"\n")
+    (out / "scene.json").write_text(json.dumps(config.warehouse_scene_payload(), ensure_ascii=False, indent=2)+"\n")
     (out / "goals.json").write_text(json.dumps(goals, indent=2)+"\n")
     return config
 

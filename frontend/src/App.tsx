@@ -9,6 +9,7 @@ import { BatterySimulation } from "./BatterySimulation";
 import { ScenePanel } from "./ScenePanel";
 import { TaskComposer, useTaskCatalog } from "./TaskComposer";
 import { RobotsPanel } from "./RobotsPanel";
+import { RobotSpeed } from "./RobotSpeed";
 import { StationsPanel } from "./StationsPanel";
 import { SystemPanel } from "./SystemPanel";
 import { RosPanel } from "./RosPanel";
@@ -187,7 +188,10 @@ export default function App() {
       </div>}
       {view.id === "robots" && <div className="operations-grid robot-view">
         <RobotList fleet={fleet} connected={connected} selected={activeId} onSelect={setSelectedId} />
-        <RobotDetails robot={selected} robotId={activeId} tf={selectedTf} stations={fleet?.stations} connected={connected} />
+        <RobotDetails robot={selected} robotId={activeId} tf={selectedTf} stations={fleet?.stations} connected={connected}
+          controls={catalog?.layout?.robot_chassis_scale && fleet && selected && <RobotSpeed
+            key={`${fleet.source_session_id}/${selected.robot_id}`} id={selected.robot_id}
+            session={fleet.source_session_id} live={connected && selected.telemetry === "LIVE"} />} />
       </div>}
       {view.id === "tasks" && <><TaskComposer key={catalog?.session} catalog={catalog} fleet={fleet} connected={connected} />
         <TaskList fleet={fleet} connected={connected} /></>}

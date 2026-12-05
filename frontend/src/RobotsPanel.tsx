@@ -12,6 +12,7 @@ import {
 } from "./Operations";
 import { byFinishedDesc, currentBattery, displayNumber, durationLabel, labels, percentLabel, poseLabel, robotReliability, taskDurations, telemetryAge } from "./presentation";
 import { t } from "./i18n";
+import { RobotSpeed } from "./RobotSpeed";
 
 const finished = new Set(["COMPLETED", "FAILED", "CANCELED"]);
 const resultIcon = { COMPLETED: CircleCheck, CANCELED: CircleSlash, FAILED: CircleX } as const;
@@ -85,8 +86,9 @@ function RobotRow({ id, robot, connected, tasks, onOpen, layout, mapFrame }: {
   </li>;
 }
 
-function RobotDetail({ id, robot, tf, connected, fleet, onBack }: {
-  id: string; robot: Robot | undefined; tf?: Telemetry; connected: boolean; fleet: Fleet | null; onBack: () => void;
+function RobotDetail({ id, robot, tf, connected, fleet, onBack, speedControl }: {
+  id: string; robot: Robot | undefined; tf?: Telemetry; connected: boolean; fleet: Fleet | null;
+  onBack: () => void; speedControl: boolean;
 }) {
   const state = robotTileState(robot, connected);
   const soc = robot ? currentBattery(robot, connected) : null;
@@ -124,6 +126,9 @@ function RobotDetail({ id, robot, tf, connected, fleet, onBack }: {
         <dt>{t("Gözlemlenen Nav2 planı")}</dt><dd data-testid="plan-status">{planStatus(tf?.path)}</dd>
       </dl>
     </section>
+
+    {speedControl && fleet && <RobotSpeed key={`${fleet.source_session_id}/${id}`} id={id}
+      session={fleet.source_session_id} live={reliability === "LIVE"} />}
 
     <section className="detail-section" aria-label={t("Görev karnesi")}>
       <h4><ListChecks size={12} aria-hidden="true" />{t("Görev karnesi")}<span>{t("{n} görev", { n: card.total })}</span></h4>
@@ -171,7 +176,7 @@ export function RobotsPanel({ fleet, robotIds, connected, selected, open, onOpen
       <span title={t("Robot sayısı")}>{robotIds.length}</span></div>
     <div className="tasks-scroll">
       {open && selected ? <RobotDetail id={selected} robot={robots.get(selected)} tf={tfRobots?.get(selected)} connected={connected}
-        fleet={fleet} onBack={onBack} />
+        fleet={fleet} onBack={onBack} speedControl={!!layout?.robot_chassis_scale} />
         : robotIds.length ? <ul className="robot-rows">{robotIds.map(id => <RobotRow key={id} id={id} robot={robots.get(id)}
           connected={connected} tasks={tasks} onOpen={() => onOpen(id)} layout={layout} mapFrame={fleet?.map_frame ?? "map"} />)}</ul>
           : <EmptyState title={t("Robot kaydı yok")} detail={t("Yetkili filo snapshot’ı bekleniyor.")} />}

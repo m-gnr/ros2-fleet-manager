@@ -40,6 +40,8 @@ def profile_digest(config):
 def check_approaches(config, metadata, cells):
     """Reject poses whose conservative circular footprint touches an occupied cell."""
     radius = config.warehouse.approach_clearance_m
+    if (robot := config.fleet.warehouse_robot) is not None:
+        radius = max(radius or 0, robot.footprint_radius_m)
     if radius is None:
         return
     poses = [(point.id, point.pose) for point in config.warehouse.transfer_points]

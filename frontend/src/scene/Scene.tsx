@@ -75,6 +75,7 @@ function overlaps(a: ScreenRect, b: ScreenRect) {
 }
 
 function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, parkLabels, bayLabels, points, activePointKey, tooltip, robotIds, selected, onSelect, trace, routes, loadedRobots }: SceneProps) {
+  const visualScale = robotVisualScale * (grid?.robot_chassis_scale ?? 1)
   const models = useRef(new Map<string, Group>()).current
   const orbit = useRef<OrbitControls | null>(null)
   const lastPose = useRef<Pose>(undefined)
@@ -170,7 +171,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
         const box = new Box3().setFromObject(object)
         if (trace) decorBounds.push({ name: object.name, min: box.min.toArray(), max: box.max.toArray() })
         // Expand the sightline test by the Burger envelope so partial cover also triggers a cutaway.
-        box.expandByScalar(Math.hypot(burgerSize.length, burgerSize.width, burgerSize.height) * robotVisualScale / 2)
+        box.expandByScalar(Math.hypot(burgerSize.length, burgerSize.width, burgerSize.height) * visualScale / 2)
         cutaways.current.push({ object, bounds: box })
       })
       if (trace) gl.domElement.dispatchEvent(new CustomEvent('fleet-visualizer:warehouse-bounds', {
@@ -377,7 +378,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
       const right = x + label.offsetWidth * scale / 2
       const height = label.offsetHeight * scale
       front.copy(root.position)
-      front.y += burgerSize.height * robotVisualScale
+      front.y += burgerSize.height * visualScale
       front.project(camera)
       const bodyTop = (1 - front.y) / 2 * size.height
       const bodyRadius = grid ? Math.max(radius, Math.abs(y - bodyTop) * 1.45) : radius
@@ -555,7 +556,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
         onSelect(id)
       }
     }}>
-    <group scale={robotVisualScale} name="robot-visual-scale">
+    <group scale={visualScale} name="robot-visual-scale">
       <Burger color={robotIdentityColor(id)} softShadows={!lowQuality} loaded={!!loadedRobots?.has(id)} />
     </group>
   </group>)

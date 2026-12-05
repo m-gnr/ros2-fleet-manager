@@ -15,6 +15,7 @@ const layout = z.object({
   zones: z.array(area.extend({ kind: z.enum(['pickup', 'dropoff', 'charging', 'parking']), callout: pose.pick({ x: true, y: true }).nullable().optional() })),
   dock_approach_m: z.number().nullable().optional(),
   approach_clearance_m: z.number().positive().nullable().optional(),
+  robot_chassis_scale: z.number().positive().optional(),
   transfer_points: z.array(z.object({ id: z.string(), kind: transferKind, pose,
     zone_id: z.string().nullable().optional(), rack_id: z.string().nullable().optional(),
     roles: z.array(transferKind).nullable().optional(), label: z.string().nullable().optional() })),

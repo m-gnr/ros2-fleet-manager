@@ -89,7 +89,7 @@ class _Reply(Exception):
 
 
 @asynccontextmanager
-async def task_server(consumer, path, config, session):
+async def task_server(consumer, path, config, session, *, speed_control=None):
     """All state changes remain SUBMIT_TASK events owned by FleetEventLoop."""
     path = Path(path)
     if path.exists() or path.is_symlink():
@@ -120,6 +120,13 @@ async def task_server(consumer, path, config, session):
         try:
             raw = await asyncio.wait_for(reader.readline(), timeout=3)
             action = json.loads(raw).get("action")
+            if action == "speed":
+                from .speed_control import SpeedRequest
+
+                request = SpeedRequest.model_validate_json(raw)
+                response = (await speed_control.handle(request, session) if speed_control is not None
+                            else dict(error="UNAVAILABLE"))
+                raise _Reply(response)
             if action == "cancel":
                 response = await cancel(CancelRequest.model_validate_json(raw))
                 raise _Reply(response)

@@ -80,8 +80,9 @@ export function MeasurementDetails({ robot, tf }: { robot: Robot | undefined; tf
   </details>;
 }
 
-export function RobotDetails({ robot, robotId, tf, connected, stations = [] }: {
+export function RobotDetails({ robot, robotId, tf, connected, stations = [], controls }: {
   robot: Robot | undefined; robotId?: string; tf?: Telemetry; connected: boolean; stations?: Fleet["stations"];
+  controls?: ReactNode;
 }) {
   const age = robot && telemetryAge(robot.status_age_sec, robotReliability(robot, connected));
   const resources = ownedStations(robot, stations);
@@ -102,6 +103,7 @@ export function RobotDetails({ robot, robotId, tf, connected, stations = [] }: {
         <div className="details-scroll">
           <TelemetryWarning robot={robot} connected={connected} />
           <Battery robot={robot} connected={connected} />
+          {controls}
           <dl className="detail-grid">
             <div><dt>{connected ? t("Aktif görev") : t("Görev · son eşitleme")}</dt><dd>{robot.active_task_id ?? "—"}</dd></div>
             <div><dt>{t("Şarj")}</dt><dd>{connected ? labels[robot.charging] : t("Kullanılamıyor")}

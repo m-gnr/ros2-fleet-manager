@@ -17,6 +17,7 @@ def test_default_sources_unchanged():
     # the current source baseline. T2's optional Executor hook is tested by behavior.
     checkpoint = json.loads((ROOT/'tests/fixtures/c5-t2-default-sources.json').read_text())
     baseline.update(checkpoint['sha256'])
+    baseline.update(checkpoint['warehouse_robot_candidate']['sha256'])
     baseline.pop('ros2_ws/src/fleet_robot_executor/fleet_robot_executor/node.py')
     for name, expected in baseline.items():
         assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == expected, name

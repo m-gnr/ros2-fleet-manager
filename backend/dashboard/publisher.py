@@ -187,7 +187,7 @@ async def _publish(consumer, path, session):
 
 
 @asynccontextmanager
-async def publish_fleet(consumer, path, *, fleet_config=None):
+async def publish_fleet(consumer, path, *, fleet_config=None, speed_control=None):
     """Optional producer. Its lifetime follows the consumer, never HTTP clients."""
     consumer.enable_dashboard_sampling()
     session = str(uuid4())
@@ -198,6 +198,7 @@ async def publish_fleet(consumer, path, *, fleet_config=None):
 
                 await stack.enter_async_context(task_server(
                     consumer, Path(path).with_suffix('.tasks.sock'), fleet_config, session,
+                    speed_control=speed_control,
                 ))
             task = asyncio.create_task(_publish(consumer, Path(path), session))
             try:

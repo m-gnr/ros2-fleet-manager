@@ -31,7 +31,12 @@ def test_demo_escape_tree_shares_one_lease_and_replans_original_goal(tmp_path):
         assert int(planner.get("server_timeout")) > nav["default_server_timeout"]
         local_recovery = recovery.find("Sequence/RecoveryNode[@name='WaitAndReplan']")
         assert local_recovery.get("number_of_retries") == "2"
-        follow = local_recovery.find("PipelineSequence/FleetFollowPath")
+        transfer_wait = local_recovery.find("FleetWaitForTransferPoint")
+        assert transfer_wait.get("goal") == "{goal}"
+        assert list(map(float, transfer_wait.get("transfer_points").split())) == [
+            coordinate for point in cfg.warehouse.transfer_points for coordinate in (point.pose.x, point.pose.y)
+        ]
+        follow = transfer_wait.find("PipelineSequence/FleetFollowPath")
         wait_sequence = local_recovery.find("Sequence[@name='WaitAfterFollowPathAbort']")
         guard, wait = wait_sequence
         assert guard.tag == "FleetWaitForRoute"
@@ -43,6 +48,9 @@ def test_demo_escape_tree_shares_one_lease_and_replans_original_goal(tmp_path):
         assert escape.get("base_frame") == f"{robot.id}/base_link"
         assert escape.get("odom_topic") == f"{robot.namespace}/odom"
         assert escape.get("lease") == "/tmp/fleet-nav2-escape.lock"
+        for port in ("physical_topics", "physical_radii", "physical_hulls", "self_index", "odom_topic"):
+            assert transfer_wait.get(port) == escape.get(port)
+        assert transfer_wait.get("aborted") == follow.get("aborted")
         controller = params["controller_server"]["ros__parameters"]
         for kind in ("local_costmap", "global_costmap"):
             layer = params[kind][kind]["ros__parameters"]["peer_robot_layer"]

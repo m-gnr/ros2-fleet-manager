@@ -10,6 +10,7 @@ import { ScenePanel } from "./ScenePanel";
 import { TaskComposer, useTaskCatalog } from "./TaskComposer";
 import { RobotsPanel } from "./RobotsPanel";
 import { RobotSpeed } from "./RobotSpeed";
+import { RobotDemoSoc } from "./RobotDemoSoc";
 import { StationsPanel } from "./StationsPanel";
 import { SystemPanel } from "./SystemPanel";
 import { RosPanel } from "./RosPanel";
@@ -177,7 +178,8 @@ export default function App() {
           </> : sideTab === "tasks" ? <TasksPanel fleet={fleet} connected={connected} layout={catalog?.layout} commands={!!catalog?.enabled}
             composer={composer} drafting={!!(draft.pickup || draft.dropoff)} onDiscardDraft={() => setDraft({})} />
             : sideTab === "robots" ? <RobotsPanel fleet={fleet} robotIds={robotIds} connected={connected} selected={activeId} open={detailsOpen}
-              onOpen={showRobot} onBack={() => setDetailsOpen(false)} tfRobots={scene.robots} layout={catalog?.layout} />
+              onOpen={showRobot} onBack={() => setDetailsOpen(false)} tfRobots={scene.robots} layout={catalog?.layout}
+              demoBatterySoc={!!catalog?.demoBatterySoc} />
             : sideTab === "stations" ? <StationsPanel fleet={fleet} connected={connected} layout={catalog?.layout} selected={stationId}
               onOpen={setStationId} onBack={() => setStationId(undefined)} onRobot={showRobot} />
             : sideTab === "system" ? <SystemPanel fleet={fleet} connection={connection} link={link} scene={scene} />
@@ -189,9 +191,15 @@ export default function App() {
       {view.id === "robots" && <div className="operations-grid robot-view">
         <RobotList fleet={fleet} connected={connected} selected={activeId} onSelect={setSelectedId} />
         <RobotDetails robot={selected} robotId={activeId} tf={selectedTf} stations={fleet?.stations} connected={connected}
-          controls={catalog?.layout?.robot_chassis_scale && fleet && selected && <RobotSpeed
-            key={`${fleet.source_session_id}/${selected.robot_id}`} id={selected.robot_id}
-            session={fleet.source_session_id} live={connected && selected.telemetry === "LIVE"} />} />
+          controls={fleet && selected && <>
+            {catalog?.demoBatterySoc && <RobotDemoSoc
+              key={`${fleet.source_session_id}/${selected.robot_id}/soc`} id={selected.robot_id}
+              session={fleet.source_session_id}
+              live={connected && selected.telemetry === "LIVE" && selected.battery_reliability === "LIVE"} />}
+            {catalog?.layout?.robot_chassis_scale && <RobotSpeed
+              key={`${fleet.source_session_id}/${selected.robot_id}`} id={selected.robot_id}
+              session={fleet.source_session_id} live={connected && selected.telemetry === "LIVE"} />}
+          </>} />
       </div>}
       {view.id === "tasks" && <><TaskComposer key={catalog?.session} catalog={catalog} fleet={fleet} connected={connected} />
         <TaskList fleet={fleet} connected={connected} /></>}

@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import secrets
 import signal
 import sqlite3
 import subprocess
@@ -26,6 +27,7 @@ def main():
     parser.add_argument("--peer-awareness-experiment", action="store_true",
                         help="Isolated candidate only; preserve all existing safety gates")
     parser.add_argument("--warehouse-escape", action="store_true")
+    parser.add_argument("--demo-battery-soc", action="store_true")
     args = parser.parse_args()
     args.profile = args.profile.resolve()
     args.output = args.output.resolve()
@@ -59,7 +61,9 @@ def main():
     signal.signal(signal.SIGINT, stopping)
     def launch(name, cmd):
         log = (args.output/(name+'.log')).open('w')
-        child = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        child_env = demo_battery_env if name == 'api' or name.startswith('battery_') else None
+        child = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                                 env=child_env)
         log.close()
         children.append((name,child))
     commands = []
@@ -88,10 +92,15 @@ def main():
                       '--schema',str(Path('config/fleet.schema.json').resolve()),
                       '--snapshot','/tmp/stage1/latest.json','--task-socket','/tmp/stage1/latest.tasks.sock',
                       '--ros-socket','/tmp/stage1/latest.ros.sock',
-                      '--container-bind','--port',args.api_port,'--origin',args.origin,'--scene-port',args.scene_port])
+                      '--container-bind','--port',args.api_port,'--origin',args.origin,'--scene-port',args.scene_port]
+         + (['--demo-battery-soc'] if args.demo_battery_soc else []))
     preflight(args, commands)
     if args.preflight_only:
         return
+    demo_battery_env = None
+    if args.demo_battery_soc:
+        demo_battery_env = {**os.environ, 'FLEET_SIM_BATTERY_CONTROL': '1',
+                            'FLEET_SIM_BATTERY_TOKEN': secrets.token_urlsafe(32)}
     try:
         for name, cmd in commands[:2]:
             launch(name, cmd)

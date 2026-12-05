@@ -1110,7 +1110,7 @@ C4 şarj kuyruğu, erken ayrılma ve otomatik park orkestrasyonu; C5 REST/WS/pan
 
 ## 19. Dinamik batarya simülasyon kontrolü
 
-**Durum:** IMPLEMENTED. C5 Aşama 2.0 kontrol yolu; tam Gazebo şarj kabulü değildir.
+**Durum:** IMPLEMENTED. C5 Aşama 2.0 kontrol yolu. Robot menüsündeki demo SoC ayarının canlı Gazebo davranışı UNVERIFIED.
 
 [Tasarım](../design/c5-battery-simulation-control.md) · [Doğrulama](../validation/c5/battery-control-validation-2026-11-12.md) · [Mermaid](src/battery-simulation-control.mmd) · [SVG](svg/battery-simulation-control.svg)
 
@@ -1123,6 +1123,9 @@ title: "19 · Dinamik batarya simülasyon kontrolü · IMPLEMENTED"
 flowchart TD
  C["Yetkili filo config'i<br/>ID, namespace, kapasite"] --> I["Dinamik kontrol envanteri"]
  G["GUI · yerel erişim anahtarı<br/>güvenli test ve toplu SoC onayı"] --> A{"API kimlik ve Origin doğrulaması"}
+ DEMO["Robot menüsü · demo şarj ayarı<br/>Seçili robot için %0–100"] --> LOCAL{"Demo bayrağı, loopback Origin<br/>ve geçerli filo oturumu"}
+ LOCAL -->|"Geçerli"| I
+ LOCAL -->|"Geçersiz"| X
  A -->|"Geçerli"| I
  A -->|"Geçersiz"| X["Açık ret"]
  I --> R{"Her robot için bağımsız denetim<br/>tek yayıncı, tek servis, güncel telemetri"}
@@ -1131,8 +1134,10 @@ flowchart TD
  S --> B["Battery Simulator<br/>SoC ve Wh birlikte; kapasiteden profil<br/>Denetim kaydı ve duplicate koruması"]
  B --> V["Bağımsız servis geri okuması<br/>Robot bazlı doğrulandı veya belirsiz sonuç"]
  V --> G
+ V --> DEMO
  B --> T["Sonraki simülasyon saatinde BatteryState<br/>Canlı gösterim yalnız telemetriden"]
  T --> G
+ T --> DEMO
  D["Fiziksel dock kanıtı ve sahiplik<br/>Mevcut C4 kapısı"] --> B
 ```
 

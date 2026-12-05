@@ -750,10 +750,11 @@ td small.review { color: var(--fg-805615); }
 .detail-section { padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .detail-section h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 700; }
 .detail-section h4 span { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
-.robot-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; }
-.robot-speed input { flex: 1 1 90px; min-width: 60px; accent-color: var(--accent); }
+.robot-speed, .robot-soc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 11px; }
+.robot-speed input, .robot-soc input[type="range"] { flex: 1 1 90px; min-width: 60px; accent-color: var(--accent); }
 .robot-speed output { min-width: 48px; font-variant-numeric: tabular-nums; }
-.robot-speed button { padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; }
+.robot-soc input[type="number"] { width: 62px; padding: 3px 5px; border: 1px solid var(--line); border-radius: 5px; }
+.robot-speed button, .robot-soc button { padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; }
 .detail-big { color: var(--muted); }
 .detail-big strong { margin-right: 4px; color: var(--ink); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .detail-bar, .detail-soc { display: flex; height: 8px; margin: 7px 0 5px; border-radius: 4px; overflow: hidden; background: var(--bg-eef3f4); }

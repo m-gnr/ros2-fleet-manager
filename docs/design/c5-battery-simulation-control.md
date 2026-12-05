@@ -52,4 +52,18 @@ Yetkili `set_soc` sonrasında sıradan `BatteryState` enerji artışı tek baş�
 
 Servis son okuması, uygulama sonucu ve canlı BatteryState ayrı alanlardır. Komut yanıtı React filo telemetrisine yazılmaz. Gerçek telemetri gelmeden istenen SoC canlı veri gibi gösterilmez. WebSocket koparsa canlı alan maskelenir. Robot başına servis/iş mantığı React bileşeninde değil gateway ve kontrol katmanındadır.
 
+## Robot menüsünde demo şarj ayarı
+
+5 Aralık 2026. Sunum için `./scripts/start_demo.sh` izole depo oturumunda Robotlar → robot ayrıntısı → **Demo şarj ayarı** açar. Kaydırıcı veya sayı alanından %0–100 arasında bir değer seçilir ve **Seçili robota uygula** ile gönderilir. Tarayıcıda şifre girişi gerekmez. Düğme, güncel robot ve batarya telemetrisiyle kullanılabilir. Panel, doğrulanan uygulama sonucunu canlı batarya yüzdesinden ayrı gösterir.
+
+Başlatıcı her demo oturumu için bir ROS erişim anahtarı üretir. Anahtar yalnız API ve Battery Simulator süreçlerine ortam değişkeni olarak verilir. API host portu loopback'e yayımlanır. `--demo-battery-soc` ile etkinleşen `GET/POST /api/robots/{robot_id}/sim/soc` ucu, seçili robotun SoC okumasını ve yazımını ortak kontrol katmanına iletir. POST tam loopback Origin ve JSON ister, güncel filo ve Battery Simulator oturumlarını doğrular. İstek seçili robot, SoC ve oturumlarla sınırlıdır. Ayrı profil ve toplu kontrol ucu Bearer doğrulamasını kullanmaya devam eder.
+
+Demo menüsündeki **Düşük şarjı seç** düğmesi, düşük şarj eşiğinin hemen altındaki tam yüzdeyi seçer. 30 × 18 m profilde bu değer %24'tür ve operatör **Seçili robota uygula** ile gönderir. 100 Wh kapasiteli robot için %8 acil rezerv ve 10 Wh güvenlik payı toplam 18 Wh eder. Şarja gitmek için bu bütçeye ek olarak geçerli Nav2 rotasının enerjisi gerekir. Seçilen değer yalnızca rezerv ve güvenlik payını karşılıyorsa panel bunu gösterir. Kullanıcı oturumu `c5-demo-20261205T130321Z-a032cb164028` içinde Alpha'nın %18, %8 ve %13 ayarları telemetriye ulaştı. Robot IDLE kaldı ve Fleet Manager şarj veya güvenli bekleme istasyonu seçemediğini kaydetti.
+
+Robot veya filo oturumu değiştiğinde ayrıntı paneli yeniden oluşturulur. Şarj formu seçili robotun simülatör değerini okur ve önceki robotun taslağı ile uygulama mesajını kaldırır.
+
+Şarj ve hız bileşenlerinin aynı React anahtarını kullanması, sahneden robot değiştirildiğinde önceki şarj formunu ekranda bırakabiliyordu. `playwright test tests/battery-control.spec.ts --workers=1` koşusunda hata düzeltme öncesinde yeniden üretildi ve düzeltmeden sonra iki test geçti. Açık demo oturumu `c5-demo-20261205T130843Z-20605cbabf06` içinde ayrı bir tarayıcıdan üç robot ayrıntısı sırayla açıldı. Her ayrıntıda tek form görüldü ve yalnız seçili robotun SoC değeri okundu.
+
+**Doğrulama (5 Aralık 2026).** İlk değişiklikte `python -m pytest -q` ile `tests/test_battery_control.py`, `tests/test_c5_dashboard.py` ve `tests/test_b6b4_topology.py` çalıştırıldı (31 geçti). Düşük şarj açıklaması eklendikten sonra `tests/test_battery_control.py` ve `tests/test_c43_station_dispatch.py` tekrar çalıştırıldı (31 geçti). Frontend'de izole portlarla `playwright test tests/battery-control.spec.ts --workers=1` çalıştırıldı (2 geçti). Tarayıcı koşusu taklit API ve telemetri kullandı. Kullanıcı koşusunda gerçek SoC yazımı ve telemetri görüldü. %24 ile fiziksel şarja dönüş bu koşuda **henüz doğrulanmadı**.
+
 [Mermaid kaynak](../diagrams/src/battery-simulation-control.mmd) · [SVG](../diagrams/svg/battery-simulation-control.svg)

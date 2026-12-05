@@ -29,6 +29,7 @@ export const layoutResponse = z.object({
   source_session_id: z.string().optional(),
   profile_mismatch: z.boolean().optional(),
   profile_digest: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  demo_battery_soc: z.boolean().optional(),
 })
 export const warehouseLayoutSchema = layout
 export type GridLayout = z.infer<typeof layout>

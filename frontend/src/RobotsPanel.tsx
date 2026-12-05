@@ -13,6 +13,7 @@ import {
 import { byFinishedDesc, currentBattery, displayNumber, durationLabel, labels, percentLabel, poseLabel, robotReliability, taskDurations, telemetryAge } from "./presentation";
 import { t } from "./i18n";
 import { RobotSpeed } from "./RobotSpeed";
+import { RobotDemoSoc } from "./RobotDemoSoc";
 
 const finished = new Set(["COMPLETED", "FAILED", "CANCELED"]);
 const resultIcon = { COMPLETED: CircleCheck, CANCELED: CircleSlash, FAILED: CircleX } as const;
@@ -86,9 +87,9 @@ function RobotRow({ id, robot, connected, tasks, onOpen, layout, mapFrame }: {
   </li>;
 }
 
-function RobotDetail({ id, robot, tf, connected, fleet, onBack, speedControl }: {
+function RobotDetail({ id, robot, tf, connected, fleet, onBack, speedControl, demoBatterySoc }: {
   id: string; robot: Robot | undefined; tf?: Telemetry; connected: boolean; fleet: Fleet | null;
-  onBack: () => void; speedControl: boolean;
+  onBack: () => void; speedControl: boolean; demoBatterySoc: boolean;
 }) {
   const state = robotTileState(robot, connected);
   const soc = robot ? currentBattery(robot, connected) : null;
@@ -116,6 +117,9 @@ function RobotDetail({ id, robot, tf, connected, fleet, onBack, speedControl }: 
       {soc !== null && <div className="detail-soc" aria-hidden="true"><i className="left" style={{ width: `${soc}%` }} /></div>}
     </section>
 
+    {demoBatterySoc && fleet && <RobotDemoSoc id={id}
+      session={fleet.source_session_id} live={reliability === "LIVE" && robot?.battery_reliability === "LIVE"} />}
+
     <section className="detail-section" aria-label={t("Şimdi")}>
       <h4><ClipboardList size={12} aria-hidden="true" />{t("Şimdi")}</h4>
       <dl className="robot-now">
@@ -127,7 +131,7 @@ function RobotDetail({ id, robot, tf, connected, fleet, onBack, speedControl }: 
       </dl>
     </section>
 
-    {speedControl && fleet && <RobotSpeed key={`${fleet.source_session_id}/${id}`} id={id}
+    {speedControl && fleet && <RobotSpeed id={id}
       session={fleet.source_session_id} live={reliability === "LIVE"} />}
 
     <section className="detail-section" aria-label={t("Görev karnesi")}>
@@ -164,9 +168,10 @@ function RobotDetail({ id, robot, tf, connected, fleet, onBack, speedControl }: 
 }
 
 /** Robots tab (C5, approved 3 Dec 2026): list with per-robot results, click opens the full detail. */
-export function RobotsPanel({ fleet, robotIds, connected, selected, open, onOpen, onBack, tfRobots, layout }: {
+export function RobotsPanel({ fleet, robotIds, connected, selected, open, onOpen, onBack, tfRobots, layout, demoBatterySoc }: {
   fleet: Fleet | null; robotIds: string[]; connected: boolean; selected?: string; open: boolean; layout?: GridLayout;
   onOpen: (id: string) => void; onBack: () => void; tfRobots?: ReadonlyMap<string, Telemetry>;
+  demoBatterySoc: boolean;
 }) {
   const robots = new Map((fleet?.robots ?? []).map(robot => [robot.robot_id, robot]));
   const tasks = fleet?.tasks ?? [];
@@ -175,8 +180,9 @@ export function RobotsPanel({ fleet, robotIds, connected, selected, open, onOpen
     <div className="side-heading"><h2 id="robots-panel-heading"><Bot size={15} aria-hidden="true" /> {t("Robotlar")}</h2>
       <span title={t("Robot sayısı")}>{robotIds.length}</span></div>
     <div className="tasks-scroll">
-      {open && selected ? <RobotDetail id={selected} robot={robots.get(selected)} tf={tfRobots?.get(selected)} connected={connected}
-        fleet={fleet} onBack={onBack} speedControl={!!layout?.robot_chassis_scale} />
+      {open && selected ? <RobotDetail key={`${fleet?.backend_session_id}/${fleet?.source_session_id}/${selected}`}
+        id={selected} robot={robots.get(selected)} tf={tfRobots?.get(selected)} connected={connected}
+        fleet={fleet} onBack={onBack} speedControl={!!layout?.robot_chassis_scale} demoBatterySoc={demoBatterySoc} />
         : robotIds.length ? <ul className="robot-rows">{robotIds.map(id => <RobotRow key={id} id={id} robot={robots.get(id)}
           connected={connected} tasks={tasks} onOpen={() => onOpen(id)} layout={layout} mapFrame={fleet?.map_frame ?? "map"} />)}</ul>
           : <EmptyState title={t("Robot kaydı yok")} detail={t("Yetkili filo snapshot’ı bekleniyor.")} />}

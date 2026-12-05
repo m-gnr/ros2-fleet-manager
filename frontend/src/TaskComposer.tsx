@@ -5,7 +5,7 @@ import type { Fleet } from './fleet';
 import { layoutResponse, type GridLayout } from './scene/gridLayout';
 import { t } from "./i18n";
 
-type Catalog = { session: string; layout: GridLayout; enabled: boolean; digest: string };
+type Catalog = { session: string; layout: GridLayout; enabled: boolean; digest: string; demoBatterySoc: boolean };
 
 export function useTaskCatalog(fleet: Fleet | null, connected: boolean) {
   const session = fleet ? fleet.backend_session_id + '/' + fleet.source_session_id : undefined;
@@ -38,7 +38,8 @@ export function useTaskCatalog(fleet: Fleet | null, connected: boolean) {
           parsed.data.backend_session_id + '/' + parsed.data.source_session_id !== session ||
           typeof body.profile_digest !== 'string') throw new Error('Task catalog invalid');
         if (!active || request.signal.aborted) return;
-        setCatalog({ session, layout: parsed.data.layout, enabled: body.enabled === true, digest: body.profile_digest });
+        setCatalog({ session, layout: parsed.data.layout, enabled: body.enabled === true, digest: body.profile_digest,
+          demoBatterySoc: parsed.data.demo_battery_soc === true });
         clearTimeout(requestTimeout);
         requestTimeout = undefined;
         return;

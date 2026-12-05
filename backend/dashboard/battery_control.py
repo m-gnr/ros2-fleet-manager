@@ -7,6 +7,8 @@ from typing import Literal
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.fleet_manager.domain.energy import calculate_emergency_reserve
+
 
 class BatteryCommand(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
@@ -21,6 +23,14 @@ class BatteryCommand(BaseModel):
     charge_minutes: float = Field(default=10.0, ge=1, le=1440)
     # The client confirms the exact publisher session shown during selection.
     sessions: dict[str, str] = Field(default_factory=dict, max_length=256)
+
+
+class DemoSocCommand(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
+    request_id: str = Field(min_length=1, max_length=128)
+    source_session_id: str = Field(min_length=1, max_length=128)
+    battery_session_id: str = Field(min_length=1, max_length=128)
+    soc_percent: float = Field(ge=0, le=100)
 
 
 class BatteryControls:
@@ -136,3 +146,66 @@ def install_routes(app, controls, token, origins):
         except ValueError as error:
             raise HTTPException(422, "Invalid battery parameters") from error
         return await controls.apply(command)
+
+
+def install_demo_soc_routes(app, controls, current, origins):
+    """Single-robot SoC control for the loopback demo launcher."""
+    def live_snapshot(robot_id):
+        snapshot = current()
+        robot = next((item for item in snapshot.robots if item.robot_id == robot_id), None)
+        if robot is None or robot_id not in controls.robots:
+            raise HTTPException(404, "Unknown robot")
+        if robot.telemetry != "LIVE" or robot.battery_reliability != "LIVE":
+            raise HTTPException(503, "Robot battery telemetry unavailable")
+        return snapshot
+
+    def soc_reply(source_session_id, state):
+        policies = controls.config.policies
+        capacity = state["capacity_wh"]
+        reserve_wh = calculate_emergency_reserve(capacity, policies.emergency_soc_percent)
+        return dict(robot_id=state["robot_id"], source_session_id=source_session_id,
+                    battery_session_id=state["session_id"], soc_percent=state["soc_percent"],
+                    low_soc_percent=policies.low_soc_percent,
+                    charge_reserve_soc_percent=100 * (reserve_wh + policies.safety_margin_wh) / capacity)
+
+    @app.get("/api/robots/{robot_id}/sim/soc")
+    async def demo_soc(robot_id: str, request: Request):
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in origins:
+            raise HTTPException(403, "Exact browser origin required")
+        snapshot = live_snapshot(robot_id)
+        record = await controls.inspect(robot_id)
+        if not record["available"]:
+            raise HTTPException(503, "Battery Simulator unavailable")
+        if live_snapshot(robot_id).source_session_id != snapshot.source_session_id:
+            raise HTTPException(409, "Fleet session changed")
+        return soc_reply(snapshot.source_session_id, record["state"])
+
+    @app.post("/api/robots/{robot_id}/sim/soc")
+    async def set_demo_soc(robot_id: str, request: Request):
+        if request.headers.get("origin") not in origins or request.headers.get("content-type") != "application/json":
+            raise HTTPException(403, "Exact browser origin and JSON required")
+        raw = bytearray()
+        async for chunk in request.stream():
+            raw.extend(chunk)
+            if len(raw) > 1024:
+                raise HTTPException(413, "Battery request too large")
+        try:
+            change = DemoSocCommand.model_validate_json(raw)
+        except ValueError as error:
+            raise HTTPException(422, "Invalid battery parameters") from error
+        snapshot = live_snapshot(robot_id)
+        if change.source_session_id != snapshot.source_session_id:
+            raise HTTPException(409, "Fleet session changed")
+        result = await controls.apply(BatteryCommand(
+            request_id=change.request_id, robot_id=robot_id, soc_percent=change.soc_percent,
+            safe_test_environment=True, sessions={robot_id: change.battery_session_id},
+        ))
+        outcome = result["results"][0]
+        if outcome["outcome"] != "VERIFIED":
+            status = 409 if outcome["outcome"] == "REJECTED" else 503
+            raise HTTPException(status, "Battery change could not be verified")
+        if current().source_session_id != snapshot.source_session_id:
+            raise HTTPException(409, "Fleet session changed")
+        return {**soc_reply(snapshot.source_session_id, outcome["readback"]),
+                "applied_soc_percent": outcome["applied"]["soc_percent"]}

@@ -163,7 +163,8 @@ async def relay_echo(socket, path, topic, *, limit, idle_sec=None):
 
 
 def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene_topics=None, fleet_config=None,
-               task_socket=None, costmap_path=None, battery_gateway=None, battery_token=None, ros_socket=None):
+               task_socket=None, costmap_path=None, battery_gateway=None, battery_token=None, ros_socket=None,
+               demo_battery_soc=False):
     origins = frozenset(origins)
     for origin in origins:
         url = urlsplit(origin)
@@ -181,6 +182,8 @@ def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene
         if fleet_config is None or not battery_token:
             raise ValueError("Battery controls require authoritative fleet config and authentication")
         battery_controls = BatteryControls(fleet_config, battery_gateway)
+    if demo_battery_soc and (battery_controls is None or fleet_config.warehouse is None):
+        raise ValueError("Demo SoC control requires a warehouse profile and Battery Simulator gateway")
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -212,6 +215,10 @@ def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene
         if snapshot is None:
             raise HTTPException(503, "Fleet data unavailable")
         return snapshot
+
+    if demo_battery_soc:
+        from .battery_control import install_demo_soc_routes
+        install_demo_soc_routes(app, battery_controls, current, origins)
 
     def envelope(snapshot, key, data):
         return {**snapshot.model_dump(include={"schema_version", "source_session_id",
@@ -279,7 +286,8 @@ def create_app(path, *, origins, max_clients=MAX_CLIENTS, bridge_url=None, scene
     async def task_catalog():
         payload = warehouse_payload()
         layout = payload["layout"]
-        return {**payload, "enabled": bool(layout and task_socket and Path(task_socket).is_socket())}
+        return {**payload, "enabled": bool(layout and task_socket and Path(task_socket).is_socket()),
+                "demo_battery_soc": bool(layout and demo_battery_soc)}
 
     async def submit_task(request: Request):
         from .task_ingress import MAX_REQUEST_BYTES, TaskRequest, endpoints, send_task
@@ -515,6 +523,7 @@ def main():
     parser.add_argument("--task-socket", type=Path)
     parser.add_argument("--costmap", type=Path)
     parser.add_argument("--ros-socket", type=Path, help="FM runtime ROS monitor socket (read-only ROS tab)")
+    parser.add_argument("--demo-battery-soc", action="store_true", help="Enable local demo SoC control per robot")
     args = parser.parse_args()
     bridge_url = None
     topics = None
@@ -539,7 +548,8 @@ def main():
         uvicorn.run(
             create_app(args.snapshot, origins=frozenset(args.origin), bridge_url=bridge_url, scene_topics=topics,
                        fleet_config=config, task_socket=args.task_socket, costmap_path=args.costmap,
-                       battery_gateway=gateway, battery_token=token, ros_socket=args.ros_socket),
+                       battery_gateway=gateway, battery_token=token, ros_socket=args.ros_socket,
+                       demo_battery_soc=args.demo_battery_soc),
             host="0.0.0.0" if args.container_bind else "127.0.0.1", port=args.port,
             proxy_headers=False, server_header=False, ws="websockets", ws_max_size=1024, ws_max_queue=1,
             ws_per_message_deflate=False, limit_concurrency=64, timeout_graceful_shutdown=3,

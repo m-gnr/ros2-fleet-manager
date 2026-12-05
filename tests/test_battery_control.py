@@ -9,9 +9,11 @@ import pytest
 
 from backend.dashboard.api import create_app
 from backend.dashboard.battery_control import BatteryCommand, BatteryControls
+from backend.dashboard.models import Robot as DashboardRobot
 from fleet_config import load_config
 from fleet_config.models import BatteryModel, Robot
 from fleet_battery_simulator.consumption import BatteryConsumption
+from tests.test_c5_dashboard import make_source, wait_for_api
 
 TOKEN = 'test-only-battery-control-token-123456789'
 ORIGIN = 'http://127.0.0.1:32101'
@@ -149,6 +151,50 @@ def test_single_target_isolation_and_capacity_mismatch():
         assert not (await controls.inspect(target))['available']
         assert (await controls.inspect(config.robots[0].id))['available']
     asyncio.run(run())
+
+
+def test_demo_soc_is_local_single_robot_and_session_bound(tmp_path):
+    config = load_config("config/fleet.warehouse-30x18.yaml")
+    gateway = Gateway(config)
+    target = config.robots[0]
+    path = tmp_path / "snapshot.json"
+    url = f"/api/robots/{target.id}/sim/soc"
+    options = dict(origins={ORIGIN}, fleet_config=config, battery_gateway=gateway, battery_token=TOKEN)
+    with TestClient(create_app(path, **options), base_url="http://127.0.0.1") as client:
+        assert client.get(url).status_code == 404
+
+    with TestClient(create_app(path, **options, demo_battery_soc=True), base_url="http://127.0.0.1") as client:
+        robot = DashboardRobot(
+            robot_id=target.id, state="IDLE", telemetry="LIVE", initial_status_verified=True,
+            status_sim_ns=None, status_age_sec=0, pose=None, pose_sim_ns=None, pose_reliability="NO_DATA",
+            battery_reliability="LIVE", battery_soc_percent=100, battery_energy_wh=100,
+            battery_sim_ns=None, charging="NOT_CHARGING", charging_station_id=None, active_task_id=None,
+        )
+        source = make_source(1)
+        path.write_text(source.model_copy(update={"fleet": source.fleet.model_copy(
+            update={"robots": (robot,)}
+        )}).model_dump_json())
+        wait_for_api(client, 1)
+
+        read = client.get(url)
+        assert read.status_code == 200
+        assert read.json()["soc_percent"] == 100
+        assert read.json()["low_soc_percent"] == 25
+        assert read.json()["charge_reserve_soc_percent"] == 18
+        body = {"request_id": "demo-soc", "source_session_id": read.json()["source_session_id"],
+                "battery_session_id": read.json()["battery_session_id"], "soc_percent": 25}
+        assert client.post(url, json=body).status_code == 403
+        headers = {"origin": ORIGIN}
+        assert client.post(url, json={**body, "all_robots": True}, headers=headers).status_code == 422
+        assert client.post(url, json={**body, "source_session_id": "old"}, headers=headers).status_code == 409
+        assert client.post(url, json={**body, "battery_session_id": "old"}, headers=headers).status_code == 409
+        assert not gateway.calls
+        response = client.post(url, json=body, headers=headers)
+        assert response.status_code == 200
+        assert response.json()["applied_soc_percent"] == 25
+        assert gateway.calls == [(target.id, target.namespace)]
+        assert all(gateway.batteries[r.id].soc_percent == 100 for r in config.robots[1:])
+        assert client.get("/api/sim/batteries").status_code == 401
 
 
 def test_requested_profile_must_match_actual_simulator_readback():

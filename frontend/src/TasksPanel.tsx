@@ -1,11 +1,11 @@
 import {
-  ChevronUp, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, History, Package, PackageOpen, Plus, SkipForward, Timer, Truck,
+  ArrowDownWideNarrow, ChevronUp, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Flag, History, Play, Plus, SkipForward, Timer, Truck,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { Fleet } from "./fleet";
 import type { GridLayout } from "./scene/gridLayout";
 import { robotIdentityColor } from "./scene/robotIdentity";
-import { durationLabel, isRequeued, labels, taskDurations } from "./presentation";
+import { agoLabel, byFinishedDesc, durationLabel, isRequeued, labels, simClock, snapshotSimNs, taskDurations } from "./presentation";
 import { shortName, TaskRow, useTaskCancel } from "./Overview";
 import { TaskDetail } from "./TaskDetail";
 import { getSettings } from "./settings";
@@ -35,15 +35,24 @@ function Duration({ task }: { task: Task }) {
     <Timer size={11} aria-hidden="true" />{durationLabel(execution)}</span>;
 }
 
+/** Start (assignment) and finish on the sim clock, then the execution time (C5 history, 5 Dec 2026). */
+function HistoryTimes({ task }: { task: Task }) {
+  const start = simClock(task.assigned_sim_ns), end = simClock(task.finished_sim_ns);
+  return <span className="history-times">
+    {start && <span title={t("Başladı · ROS zamanı")}><Play size={10} aria-label={t("Başladı · ROS zamanı")} />{start}</span>}
+    {end && <span title={t("Bitti · ROS zamanı")}><Flag size={10} aria-label={t("Bitti · ROS zamanı")} />{end}</span>}
+    <Duration task={task} /></span>;
+}
+
 function RobotTag({ id }: { id: string }) {
   return <span className="robot-tag"><i style={{ background: robotIdentityColor(id) }} aria-hidden="true" />{shortName(id)}</span>;
 }
 
-function Section({ id, title, icon: Icon, count, children, tone }: {
-  id: string; title: string; icon: typeof Clock; count: number; children: ReactNode; tone?: "attention";
+function Section({ id, title, icon: Icon, count, children, tone, note }: {
+  id: string; title: string; icon: typeof Clock; count: number; children: ReactNode; tone?: "attention"; note?: ReactNode;
 }) {
   return <section className="tasks-section" aria-labelledby={id} data-tone={tone}>
-    <h3 id={id}><Icon size={13} aria-hidden="true" />{title}<span>{count}</span></h3>
+    <h3 id={id}><Icon size={13} aria-hidden="true" />{title}{note}<span>{count}</span></h3>
     {children}
   </section>;
 }
@@ -68,7 +77,9 @@ export function TasksPanel({ fleet, connected, composer, layout, commands = fals
   const attention = tasks.filter(task => task.review_hold || task.status === "FAILED");
   const active = tasks.filter(task => running.has(task.status));
   const queue = tasks.filter(task => waiting.has(task.status));
-  const done = tasks.filter(task => finished.has(task.status));
+  // Newest finish first (5 Dec 2026); the snapshot's latest /clock stamp anchors "… ago".
+  const done = tasks.filter(task => finished.has(task.status)).sort(byFinishedDesc);
+  const now = fleet ? snapshotSimNs(fleet) : null;
   const shown = filter === "ALL" ? done : done.filter(task => task.status === filter);
   const detail = done.find(task => task.task_id === detailId);
   const completed = done.filter(task => task.status === "COMPLETED").length;
@@ -79,16 +90,16 @@ export function TasksPanel({ fleet, connected, composer, layout, commands = fals
     entry[task.status === "COMPLETED" ? "ok" : "bad"]++;
     return map.set(task.assigned_robot_id, entry);
   }, new Map<string, { ok: number; bad: number }>())].sort(([a], [b]) => a.localeCompare(b));
-  const row = (task: Task, extra?: ReactNode, cancellable = false) => <TaskRow key={task.task_id} task={task}
-    layout={layout} mapFrame={fleet!.map_frame} extra={extra}
+  const row = (task: Task, extra?: ReactNode, cancellable = false, load?: boolean | null) => <TaskRow key={task.task_id} task={task}
+    layout={layout} mapFrame={fleet!.map_frame} extra={extra} load={load}
+    history={finished.has(task.status) ? { ago: agoLabel(task.finished_sim_ns, now) } : undefined}
     onOpen={finished.has(task.status) ? () => setDetailId(task.task_id) : undefined}
     cancel={cancellable ? { enabled: connected && commands, state: cancelState?.taskId === task.task_id ? cancelState : undefined } : undefined}
     onCancel={cancellable ? onCancel(task.task_id) : undefined} />;
-  const phase = (task: Task) => {
-    const loaded = task.assigned_robot_id ? robots.get(task.assigned_robot_id)?.loaded : null;
-    return <>{labels[task.status] ?? task.status}
-      {loaded === true && <span className="task-load"><Package size={11} aria-hidden="true" />{t("Yüklü")}</span>}
-      {loaded === false && <span className="task-load"><PackageOpen size={11} aria-hidden="true" />{t("Yüksüz")}</span>}</>;
+  // Load only from the assigned robot's live Executor status; without it the row keeps its status text.
+  const loadOf = (task: Task) => {
+    const robot = task.assigned_robot_id ? robots.get(task.assigned_robot_id) : undefined;
+    return connected && robot?.telemetry === "LIVE" ? robot.loaded : null;
   };
   const truncated = fleet ? Math.max(fleet.task_counts.total - tasks.length, 0) : 0;
 
@@ -116,14 +127,18 @@ export function TasksPanel({ fleet, connected, composer, layout, commands = fals
             task.review_hold ? t("İnceleme bekliyor") : t("Başarısız · kurtarma gerekir")))}</ul>
         </Section>}
         <Section id="tasks-active" title={t("Yürütülen")} icon={Truck} count={active.length}>
-          {active.length ? <ul className="task-rows with-cancel">{active.map(task => row(task, phase(task), true))}</ul>
+          {active.length ? <ul className="task-rows with-cancel">{active.map(task => {
+            const load = loadOf(task);
+            return row(task, load === null ? labels[task.status] ?? task.status : undefined, true, load);
+          })}</ul>
             : <p className="side-empty">{t("Yürütülen görev yok")}</p>}
         </Section>
         <Section id="tasks-queue" title={t("Kuyruk")} icon={Clock} count={queue.length}>
           {queue.length ? <ul className="task-rows with-cancel">{queue.map(task => row(task, isRequeued(task) ? requeueNote(task) : undefined, true))}</ul>
             : <p className="side-empty">{t("Kuyrukta görev yok")}</p>}
         </Section>
-        <Section id="tasks-history" title={t("Geçmiş")} icon={History} count={done.length}>
+        <Section id="tasks-history" title={t("Geçmiş")} icon={History} count={done.length}
+          note={<span className="history-sort" title={t("En son biten üstte")}><ArrowDownWideNarrow size={12} aria-label={t("En son biten üstte")} /></span>}>
           {byRobot.length > 0 && <ul className="robot-results" aria-label={t("Robot başına sonuçlar")}>
             {byRobot.map(([id, { ok, bad }]) => <li key={id} title={t("{id}: {ok} tamamlanan, {bad} tamamlanmayan", { id, ok, bad })}>
               <RobotTag id={id} /><span className="ok"><CircleCheck size={11} aria-hidden="true" />{ok}</span>
@@ -133,7 +148,8 @@ export function TasksPanel({ fleet, connected, composer, layout, commands = fals
             {historyFilters.map(({ id, label }) => <button type="button" key={id} aria-pressed={filter === id}
               onClick={() => setFilter(id)}>{t(label)}</button>)}
           </div>
-          {shown.length ? <ul className="task-rows">{shown.map(task => row(task, <>{!task.assigned_robot_id && t("Atanmadan kapandı")}<Duration task={task} /></>))}</ul>
+          {shown.length ? <ul className="task-rows">{shown.map(task => row(task, task.assigned_robot_id ? <HistoryTimes task={task} />
+            : <>{t("Atanmadan kapandı")}<Duration task={task} /></>))}</ul>
             : <p className="side-empty">{t("Bu süzgeçte sonuç yok")}</p>}
         </Section>
         {truncated > 0 && <p className="tasks-note">{t("Snapshot {total} görevin {count} tanesini taşıyor; {hidden} eski kayıt gösterilmiyor.", { total: fleet!.task_counts.total, count: tasks.length, hidden: truncated })}</p>}

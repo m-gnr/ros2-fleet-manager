@@ -154,6 +154,11 @@ export const en = {
   "İptal": "Canceled",
   "Yüklü": "Loaded",
   "Yüksüz": "Empty",
+  // LoadStatus.tsx and the task history (5 Dec 2026)
+  "Yüklü · teslime gidiyor": "Loaded · heading to dropoff", "Yüksüz · alıma gidiyor": "Empty · heading to pickup",
+  "{n} dk önce": "{n} min ago", "{n} sa önce": "{n} h ago",
+  "Başladı · ROS zamanı": "Started · ROS time", "Bitti · ROS zamanı": "Finished · ROS time",
+  "En son biten üstte": "Most recently finished first",
   "Robot listesine dön": "Back to robot list",
   "Ürün telemetrisi · {age}": "Product telemetry · {age}",
   "{e} Wh kaldı": "{e} Wh left",

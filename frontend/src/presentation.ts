@@ -74,6 +74,41 @@ export function taskDurations(task: { created_sim_ns: string | null; first_assig
   };
 }
 
+/** Sim clock since the simulation started (Gazebo /clock), as mm:ss, or h:mm:ss past the first hour; history start/finish times (5 Dec 2026). */
+export function simClock(value: string | null) {
+  if (value === null) return null;
+  const total = Number(BigInt(value) / 1000000000n);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(total / 3600), clock = `${pad(Math.floor(total % 3600 / 60))}:${pad(total % 60)}`;
+  return h ? `${h}:${clock}` : clock;
+}
+
+/** Latest /clock stamp the snapshot carries; the reference for "… ago" in the task history. */
+export function snapshotSimNs(fleet: { robots: readonly { status_sim_ns: string | null; battery_sim_ns: string | null; pose_sim_ns: string | null }[];
+  tasks: readonly { finished_sim_ns: string | null; assigned_sim_ns: string | null; created_sim_ns: string | null }[] }) {
+  let latest: bigint | null = null;
+  const stamps = [...fleet.robots.flatMap(robot => [robot.status_sim_ns, robot.battery_sim_ns, robot.pose_sim_ns]),
+    ...fleet.tasks.flatMap(task => [task.finished_sim_ns, task.assigned_sim_ns, task.created_sim_ns])];
+  for (const stamp of stamps) if (stamp !== null && (latest === null || BigInt(stamp) > latest)) latest = BigInt(stamp);
+  return latest === null ? null : latest.toString();
+}
+
+/** Coarse sim-time age: "12 sn önce", "3 dk önce", "1 sa önce". */
+export function agoLabel(from: string | null, now: string | null) {
+  const seconds = simSpanSeconds(from, now);
+  if (seconds === null) return null;
+  if (seconds < 60) return t("{n} sn önce", { n: Math.floor(seconds) });
+  if (seconds < 3600) return t("{n} dk önce", { n: Math.floor(seconds / 60) });
+  return t("{n} sa önce", { n: Math.floor(seconds / 3600) });
+}
+
+/** Newest finish first; records without a finish stamp keep snapshot order at the end. */
+export function byFinishedDesc(a: { finished_sim_ns: string | null }, b: { finished_sim_ns: string | null }) {
+  if (a.finished_sim_ns === null || b.finished_sim_ns === null) return a.finished_sim_ns === null ? b.finished_sim_ns === null ? 0 : 1 : -1;
+  const diff = BigInt(b.finished_sim_ns) - BigInt(a.finished_sim_ns);
+  return diff > 0n ? 1 : diff < 0n ? -1 : 0;
+}
+
 /** The FM requeues a preempted task as QUEUED in the same transaction; its counter tells it apart. */
 export const isRequeued = (task: { status: string; preemption_count: number }) =>
   task.status === "PREEMPTED" || (task.status === "QUEUED" && task.preemption_count > 0);

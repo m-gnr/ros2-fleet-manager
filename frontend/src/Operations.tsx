@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { BatteryCharging, Bot, ChevronRight, CircleAlert, Radio } from "lucide-react";
+import { BatteryCharging, Bot, ChevronRight, CircleAlert, Package, Radio } from "lucide-react";
+import { robotLoad } from "./LoadStatus";
 import { robotVisualState, type RobotVisualState } from "./scene/robotPresentation";
 import type { Telemetry } from "./scene/telemetry";
 import type { Fleet, Reliability, Robot } from "./fleet";
@@ -128,7 +129,16 @@ export function robotTileState(robot: Robot | undefined, connected: boolean): { 
   return robot.state ? { tone: robotVisualState(robot.state), label: labels[robot.state] } : { tone: "unknown", label: t("Durum bilinmiyor") };
 }
 
-export function BatteryRing({ soc, size = 44, children }: { soc: number | null; size?: number; children?: ReactNode }) {
+/** Robot state chip; on a task with live Executor load it splits into state | load (C5, approved 5 Dec 2026). */
+export function StateChip({ robot, connected }: { robot: Robot | undefined; connected: boolean }) {
+  const state = robotTileState(robot, connected);
+  const load = robotLoad(robot, connected);
+  if (load === null) return <span className="state-chip">{state.label}</span>;
+  return <span className="state-chip split"><span>{state.label}</span>
+    <span className="chip-load" data-loaded={load}><Package size={11} aria-hidden="true" />{load ? t("Yüklü") : t("Yüksüz")}</span></span>;
+}
+
+export function BatteryRing({ soc, size = 44, children, loaded = false }: { soc: number | null; size?: number; children?: ReactNode; loaded?: boolean }) {
   const radius = (size - 6) / 2;
   const circumference = 2 * Math.PI * radius;
   return <span className="battery-ring" style={{ width: size, height: size }}>
@@ -139,6 +149,7 @@ export function BatteryRing({ soc, size = 44, children }: { soc: number | null; 
         transform={`rotate(-90 ${size / 2} ${size / 2})`} />}
     </svg>
     {children}
+    {loaded && <span className="ring-load" title={t("Yüklü")}><Package size={9} aria-hidden="true" /></span>}
   </span>;
 }
 
@@ -157,11 +168,11 @@ export function RobotTiles({ fleet, robotIds, connected, selected, onSelect }: {
         return <button key={id} type="button" className="robot-tile" data-state={state.tone}
           data-selected={selected === id || undefined} aria-label={t("Robot seç: {id}", { id })} onClick={() => onSelect(id)}
           title={t("{id} · {state} · ayrıntı Robotlar sekmesinde", { id, state: state.label })}>
-          <BatteryRing soc={soc}><Bot size={18} /></BatteryRing>
+          <BatteryRing soc={soc} loaded={robotLoad(item, connected) === true}><Bot size={18} /></BatteryRing>
           <span className="robot-tile-text">
             <span><strong>{id.replace(/^robot_/, "")}</strong>
               <small className="robot-tile-soc">{soc === null ? "—" : percentLabel(soc, 0)}</small></span>
-            <span className="state-chip">{state.label}</span>
+            <StateChip robot={item} connected={connected} />
           </span>
         </button>;
       })}

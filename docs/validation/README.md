@@ -17,7 +17,7 @@ Kod blokları geçmişte çalıştırılan komutları ve alınan çıktıları a
 
 ### Panel sekmeleri (3–4 Aralık 2026)
 
-[Görevler](c5/tasks-tab-2026-12-03.md) · [Robotlar](c5/robots-tab-2026-12-03.md) · [İstasyonlar](c5/stations-tab-2026-12-03.md) · [Sistem](c5/system-tab-2026-12-03.md) · [ROS](c5/ros-tab-2026-12-03.md) · [Ayarlar](c5/settings-tab-2026-12-04.md) · [İngilizce dil desteği](c5/english-language-2026-12-04.md) · [Kurulum](c5/setup-tab-2026-12-04.md). Bunlar fixture tarayıcı testleridir; ROS sekmesi canlı ROS ile, Kurulum ve İngilizce canlı demoda ayrıca denenmedi.
+[Görevler](c5/tasks-tab-2026-12-03.md) · [Robotlar](c5/robots-tab-2026-12-03.md) · [İstasyonlar](c5/stations-tab-2026-12-03.md) · [Sistem](c5/system-tab-2026-12-03.md) · [ROS](c5/ros-tab-2026-12-03.md) · [Ayarlar](c5/settings-tab-2026-12-04.md) · [İngilizce dil desteği](c5/english-language-2026-12-04.md) · [Kurulum](c5/setup-tab-2026-12-04.md) · [Yük durumu ve görev geçmişi](c5/load-and-history-2026-12-05.md). Bunlar fixture tarayıcı testleridir; ROS sekmesi canlı ROS ile, Kurulum ve İngilizce canlı demoda ayrıca denenmedi.
 
 ## Navigasyon ve trafik
 

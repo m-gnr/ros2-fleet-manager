@@ -6,8 +6,9 @@ import { useState, type ReactNode } from "react";
 import type { Fleet, Pose } from "./fleet";
 import type { GridLayout } from "./scene/gridLayout";
 import { robotIdentityColor } from "./scene/robotIdentity";
-import { isRequeued, labels } from "./presentation";
+import { byFinishedDesc, isRequeued, labels } from "./presentation";
 import { PriorityBars } from "./TaskComposer";
+import { JourneyTrack, LoadPill } from "./LoadStatus";
 import { t } from "./i18n";
 
 export const shortName = (id: string) => id.replace(/^robot_/, "");
@@ -104,13 +105,17 @@ function TaskMain({ onOpen, label, children }: { onOpen?: () => void; label: str
     : <span className="task-main">{children}</span>;
 }
 
-export function TaskRow({ task, layout, mapFrame, cancel, onCancel, extra, onOpen }: {
+export function TaskRow({ task, layout, mapFrame, cancel, onCancel, extra, onOpen, load, history }: {
   task: Fleet["tasks"][number]; layout?: GridLayout; mapFrame: string;
   cancel?: { state?: CancelState; enabled: boolean }; onCancel?: (action: "ask" | "confirm" | "dismiss") => void;
   /** Optional third line used by the tasks tab (phase, requeue note, duration). */
   extra?: ReactNode;
   /** Makes the row body a button that opens the task detail (finished tasks in the tasks tab). */
   onOpen?: () => void;
+  /** Executor-reported load of the assigned robot; a value swaps the route line for the pickup → dropoff track. */
+  load?: boolean | null;
+  /** History layout (5 Dec 2026): robot colour dot, route on the top line, no task id, an "ago" label on the right. */
+  history?: { ago: string | null };
 }) {
   const Icon = statusIcon[task.status] ?? Clock;
   const status = labels[task.status] ?? task.status;
@@ -126,13 +131,19 @@ export function TaskRow({ task, layout, mapFrame, cancel, onCancel, extra, onOpe
   }
   const pickup = pointName(task.pickup, layout, mapFrame);
   const dropoff = pointName(task.dropoff, layout, mapFrame);
+  const robot = task.assigned_robot_id;
+  const route = pickup && dropoff && <small className="task-route"><ArrowUpFromLine size={11} aria-label={t("Alım")} />{pickup}
+    <ArrowDownToLine size={11} aria-label={t("Teslim")} />{dropoff}</small>;
+  const tracked = load === true || load === false;
   return <li data-status={task.status.toLowerCase()} title={`${task.task_id} · ${status}`}>
     <Icon size={15} aria-label={status} />
     <TaskMain onOpen={onOpen} label={t("Ayrıntıyı aç: {id}", { id: task.task_id })}>
-      <span><strong>{task.assigned_robot_id ? shortName(task.assigned_robot_id) : task.status === "QUEUED" ? t("Kuyrukta") : "—"}</strong>
-        <small className="task-id">{task.task_id.replace(/^web-/, "")}</small></span>
-      {pickup && dropoff && <small className="task-route"><ArrowUpFromLine size={11} aria-label={t("Alım")} />{pickup}
-        <ArrowDownToLine size={11} aria-label={t("Teslim")} />{dropoff}</small>}
+      <span className="task-top"><strong>{(history || tracked) && robot && <i className="robot-dot" style={{ background: robotIdentityColor(robot) }} aria-hidden="true" />}
+        {robot ? shortName(robot) : task.status === "QUEUED" ? t("Kuyrukta") : "—"}</strong>
+        {history ? route : <small className="task-id">{task.task_id.replace(/^web-/, "")}</small>}
+        {history?.ago && <small className="task-ago">{history.ago}</small>}
+        {tracked && <LoadPill loaded={load} />}</span>
+      {tracked ? <JourneyTrack pickup={pickup} dropoff={dropoff} loaded={load} /> : !history && route}
       {extra && <small className="task-extra">{extra}</small>}</TaskMain>
     {task.review_hold ? <CircleAlert size={14} className="review" aria-label={t("İnceleme bekliyor")} /> : <i />}
     <span className={`priority-chip ${task.priority.toLowerCase()}`} title={t("Öncelik: {p}", { p: labels[task.priority] })}>
@@ -190,7 +201,7 @@ export function ActiveTasks({ fleet, connected, composer, layout, commands = fal
 export function RecentResults({ fleet, connected, layout, limit = 4 }: {
   fleet: Fleet | null; connected: boolean; layout?: GridLayout; limit?: number;
 }) {
-  const done = (fleet?.tasks ?? []).filter(task => terminal.has(task.status));
+  const done = (fleet?.tasks ?? []).filter(task => terminal.has(task.status)).sort(byFinishedDesc);
   const completed = done.filter(task => task.status === "COMPLETED").length;
   return <section className="card side-panel recent-results" aria-labelledby="recent-heading">
     <div className="side-heading"><h2 id="recent-heading"><History size={15} aria-hidden="true" /> {t("Son sonuçlar")}</h2>

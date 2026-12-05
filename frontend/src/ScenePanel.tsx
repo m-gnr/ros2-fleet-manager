@@ -1,4 +1,4 @@
-import { Box, CircleAlert, Crosshair, Layers, Maximize, Orbit, RotateCcw, Scan } from "lucide-react";
+import { Box, CircleAlert, Crosshair, Layers, Maximize, Orbit, Package, RotateCcw, Scan } from "lucide-react";
 import { Component, Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cameraLabels, resetCamera, selectCamera, type CameraCommand, type CameraMode } from "./scene/camera";
 import type { Fleet as SceneView } from "./scene/fleet";
@@ -167,7 +167,8 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
               if (node) labels.set(id, node);
               else labels.delete(id);
             }} className={`scene-label ${status.toLowerCase()} ${isSelected ? "selected" : ""}`}
-              style={{ color: robotIdentityColor(id) }}>
+              data-loaded={loadedRobots.has(id) || undefined} style={{ color: robotIdentityColor(id) }}>
+              {loadedRobots.has(id) && <Package size={11} className="scene-label-load" aria-label={t("Yüklü")} role="img" />}
               <span>{id}</span><i className="scene-label-dot" data-status={status} aria-label={status} role="img" />
             </span>
           </Fragment>;

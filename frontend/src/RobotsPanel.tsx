@@ -1,13 +1,16 @@
 import {
-  ArrowLeft, BatteryCharging, Bot, CircleCheck, CircleSlash, CircleX, ClipboardList, History, ListChecks, Package, PackageOpen, PlugZap,
+  ArrowDownToLine, ArrowLeft, ArrowUpFromLine, BatteryCharging, Bot, CircleCheck, CircleSlash, CircleX, ClipboardList, History, ListChecks, Package, PackageOpen, PlugZap,
 } from "lucide-react";
+import type { GridLayout } from "./scene/gridLayout";
+import { pointName, shortName } from "./Overview";
+import { robotLoad } from "./LoadStatus";
 import type { Fleet, Robot, Task } from "./fleet";
 import type { Telemetry } from "./scene/telemetry";
 import { robotIdentityColor } from "./scene/robotIdentity";
 import {
-  BatteryRing, EmptyState, MeasurementDetails, ownedStations, planStatus, ReliabilityBadge, robotTileState, StationOwnership, TelemetryWarning,
+  BatteryRing, EmptyState, MeasurementDetails, ownedStations, planStatus, ReliabilityBadge, robotTileState, StateChip, StationOwnership, TelemetryWarning,
 } from "./Operations";
-import { currentBattery, displayNumber, durationLabel, labels, percentLabel, poseLabel, robotReliability, taskDurations, telemetryAge } from "./presentation";
+import { byFinishedDesc, currentBattery, displayNumber, durationLabel, labels, percentLabel, poseLabel, robotReliability, taskDurations, telemetryAge } from "./presentation";
 import { t } from "./i18n";
 
 const finished = new Set(["COMPLETED", "FAILED", "CANCELED"]);
@@ -29,9 +32,7 @@ export function robotScorecard(tasks: readonly Task[], robotId: string) {
   const completedRuns = mine.filter(task => task.status === "COMPLETED")
     .map(task => taskDurations(task).execution).filter((run): run is number => run !== null);
   // Newest first when the FM sim clock stamped the finish; unstamped records keep snapshot order at the end.
-  const recent = [...mine].sort((a, b) => a.finished_sim_ns === null ? 1 : b.finished_sim_ns === null ? -1
-    : BigInt(b.finished_sim_ns) > BigInt(a.finished_sim_ns) ? 1 : BigInt(b.finished_sim_ns) < BigInt(a.finished_sim_ns) ? -1 : 0)
-    .slice(0, RECENT_LIMIT);
+  const recent = [...mine].sort(byFinishedDesc).slice(0, RECENT_LIMIT);
   return {
     total: mine.length, completed: count("COMPLETED"), canceled: count("CANCELED"), failed: count("FAILED"),
     execution: timed ? execution : null, timed, energy: metered ? energy : null, metered,
@@ -54,24 +55,29 @@ function Load({ robot }: { robot: Robot | undefined }) {
   return null;
 }
 
-function RobotRow({ id, robot, connected, tasks, onOpen }: {
-  id: string; robot: Robot | undefined; connected: boolean; tasks: readonly Task[]; onOpen: () => void;
+function RobotRow({ id, robot, connected, tasks, onOpen, layout, mapFrame }: {
+  id: string; robot: Robot | undefined; connected: boolean; tasks: readonly Task[]; onOpen: () => void; layout?: GridLayout; mapFrame: string;
 }) {
+  const active = robot?.active_task_id ? tasks.find(task => task.task_id === robot.active_task_id) : undefined;
+  const pickup = active && pointName(active.pickup, layout, mapFrame);
+  const dropoff = active && pointName(active.dropoff, layout, mapFrame);
   const soc = robot ? currentBattery(robot, connected) : null;
   const state = robotTileState(robot, connected);
   const card = robotScorecard(tasks, id);
   return <li>
     <button type="button" className="robot-row" data-state={state.tone} aria-label={t("Robot seç: {id}", { id })} onClick={onOpen}
       title={`${id} · ${state.label}`}>
-      <BatteryRing soc={soc} size={38}><Bot size={16} style={{ color: robotIdentityColor(id) }} /></BatteryRing>
+      <BatteryRing soc={soc} size={38} loaded={robotLoad(robot, connected) === true}><Bot size={16} style={{ color: robotIdentityColor(id) }} /></BatteryRing>
       <span className="robot-row-main">
-        <span className="robot-row-top"><strong>{id}</strong><span className="state-chip">{state.label}</span>
-          <span className="robot-tile-soc">{soc === null ? "—" : percentLabel(soc, 0)}</span></span>
+        <span className="robot-row-top"><strong>{shortName(id)}</strong><StateChip robot={robot} connected={connected} /></span>
         <span className="robot-row-sub">
           {robot?.charging === "CHARGING" && connected
             && <span className="task-load"><PlugZap size={11} aria-hidden="true" />{robot.charging_station_id ?? t("Şarj")}</span>}
-          <Load robot={robot} />
-          {robot?.active_task_id && <span title={t("Aktif görev")}><ClipboardList size={11} aria-hidden="true" />{robot.active_task_id.replace(/^web-/, "")}</span>}
+          {robot?.active_task_id && (pickup && dropoff
+            ? <span className="task-route" title={`${t("Aktif görev")} · ${robot.active_task_id}`}><ArrowUpFromLine size={11} aria-label={t("Alım")} />{pickup}
+                <ArrowDownToLine size={11} aria-label={t("Teslim")} />{dropoff}</span>
+            : <span title={t("Aktif görev")}><ClipboardList size={11} aria-hidden="true" />{robot.active_task_id.replace(/^web-/, "")}</span>)}
+          <span className="robot-tile-soc">{soc === null ? "—" : percentLabel(soc, 0)}</span>
           <Counts card={card} />
         </span>
       </span>
@@ -93,7 +99,7 @@ function RobotDetail({ id, robot, tf, connected, fleet, onBack }: {
       <button type="button" className="icon-button" onClick={onBack} aria-label={t("Robot listesine dön")} title={t("Robot listesine dön")} autoFocus>
         <ArrowLeft size={15} /></button>
       <h3 id="robot-detail-heading">{id}</h3>
-      <span className="state-chip">{state.label}</span>
+      <StateChip robot={robot} connected={connected} />
       {/* A non-live robot already shows its reliability in the state chip; repeat only the age. */}
       {reliability === "LIVE" && <span className="robot-detail-live" title={t("Ürün telemetrisi · {age}", { age: age ?? "—" })}><ReliabilityBadge value={reliability} /></span>}
     </header>
@@ -153,8 +159,8 @@ function RobotDetail({ id, robot, tf, connected, fleet, onBack }: {
 }
 
 /** Robots tab (C5, approved 3 Dec 2026): list with per-robot results, click opens the full detail. */
-export function RobotsPanel({ fleet, robotIds, connected, selected, open, onOpen, onBack, tfRobots }: {
-  fleet: Fleet | null; robotIds: string[]; connected: boolean; selected?: string; open: boolean;
+export function RobotsPanel({ fleet, robotIds, connected, selected, open, onOpen, onBack, tfRobots, layout }: {
+  fleet: Fleet | null; robotIds: string[]; connected: boolean; selected?: string; open: boolean; layout?: GridLayout;
   onOpen: (id: string) => void; onBack: () => void; tfRobots?: ReadonlyMap<string, Telemetry>;
 }) {
   const robots = new Map((fleet?.robots ?? []).map(robot => [robot.robot_id, robot]));
@@ -167,7 +173,7 @@ export function RobotsPanel({ fleet, robotIds, connected, selected, open, onOpen
       {open && selected ? <RobotDetail id={selected} robot={robots.get(selected)} tf={tfRobots?.get(selected)} connected={connected}
         fleet={fleet} onBack={onBack} />
         : robotIds.length ? <ul className="robot-rows">{robotIds.map(id => <RobotRow key={id} id={id} robot={robots.get(id)}
-          connected={connected} tasks={tasks} onOpen={() => onOpen(id)} />)}</ul>
+          connected={connected} tasks={tasks} onOpen={() => onOpen(id)} layout={layout} mapFrame={fleet?.map_frame ?? "map"} />)}</ul>
           : <EmptyState title={t("Robot kaydı yok")} detail={t("Yetkili filo snapshot’ı bekleniyor.")} />}
       {truncated > 0 && <p className="tasks-note">{t("Görev sayıları snapshot'taki {n} görevden; {old} eski kayıt dahil değil.", { n: tasks.length, old: truncated })}</p>}
     </div>

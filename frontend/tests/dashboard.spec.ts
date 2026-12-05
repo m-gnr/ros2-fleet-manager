@@ -1128,7 +1128,8 @@ test("switches the side panel to the tasks tab with queue, running work, attenti
     { ...base, task_id: "web-cut", status: "QUEUED", priority: "LOW" as const, assigned_robot_id: null, preemption_count: 2 },
     { ...base, task_id: "web-done", status: "COMPLETED", assigned_robot_id: "robot_alpha", created_sim_ns: "10000000000",
       first_assigned_sim_ns: "40000000000", assigned_sim_ns: "40000000000", finished_sim_ns: "292000000000" },
-    { ...base, task_id: "web-done-2", status: "COMPLETED", assigned_robot_id: "robot_beta" },
+    // Finished later than web-done, so the history lists it first (newest finish on top, 5 Dec 2026).
+    { ...base, task_id: "web-done-2", status: "COMPLETED", assigned_robot_id: "robot_beta", finished_sim_ns: "300000000000" },
     { ...base, task_id: "web-stop", status: "CANCELED", priority: "LOW" as const, assigned_robot_id: null },
     { ...base, task_id: "web-fail", status: "FAILED", assigned_robot_id: "robot_beta", failure_reason: "Nav2 goal aborted" },
   ];
@@ -1158,6 +1159,9 @@ test("switches the side panel to the tasks tab with queue, running work, attenti
   await expect(panel.getByRole("region", { name: /^Dikkat/ }).getByTitle("web-fail · Başarısız")).toBeVisible();
   const running = panel.getByRole("region", { name: /^Yürütülen/ });
   await expect(running.getByTitle("web-run · Yürütülüyor")).toContainText("Yüklü");
+  // Load is a pill plus a pickup → dropoff track with the robot on the loaded half.
+  await expect(running.getByTitle("web-run · Yürütülüyor").locator(".load-pill")).toHaveAttribute("data-loaded", "true");
+  await expect(running.getByTitle("web-run · Yürütülüyor").locator(".journey")).toHaveAttribute("data-loaded", "true");
   await expect(running.getByRole("button", { name: "Görevi iptal et: web-run" })).toBeVisible();
   const queue = panel.getByRole("region", { name: /^Kuyruk/ });
   await expect(queue.getByRole("listitem")).toHaveCount(2);
@@ -1165,6 +1169,13 @@ test("switches the side panel to the tasks tab with queue, running work, attenti
   await expect(queue.getByTitle("web-wait · Kuyrukta")).not.toContainText("Kesildi");
   const history = panel.getByRole("region", { name: /^Geçmiş/ });
   await expect(history.locator(".task-rows > li")).toHaveCount(4);
+  expect(await history.locator(".task-rows > li").evaluateAll(rows => rows.map(row => row.getAttribute("title"))))
+    .toEqual(["web-done-2 · Tamamlandı", "web-done · Tamamlandı", "web-stop · İptal edildi", "web-fail · Başarısız"]);
+  const doneRow = history.getByTitle("web-done · Tamamlandı");
+  await expect(doneRow.locator(".history-times")).toContainText("00:40");
+  await expect(doneRow.locator(".history-times")).toContainText("04:52");
+  await expect(doneRow.locator(".task-ago")).toHaveText("8 sn önce");
+  await expect(doneRow.locator(".task-id")).toHaveCount(0);
   await expect(history.getByRole("list", { name: "Robot başına sonuçlar" }).getByRole("listitem")).toHaveText([/alpha\s*1\s*0/, /beta\s*1\s*1/]);
   await expect(history.getByTitle("web-stop · İptal edildi")).toContainText("Atanmadan kapandı");
   const timed = history.getByTitle("web-done · Tamamlandı").locator(".task-duration");
@@ -1256,7 +1267,7 @@ test("opens robots in the robots tab with their task results, from a tile or the
     { ...base, task_id: "web-never", status: "CANCELED", assigned_robot_id: null },
     { ...base, task_id: "web-fail", status: "FAILED", assigned_robot_id: "robot_beta" },
   ];
-  await feed(page, route => route.send(JSON.stringify({ ...fixture, robots: [{ ...valid, loaded: true }, invalid], tasks,
+  await feed(page, route => route.send(JSON.stringify({ ...fixture, robots: [{ ...valid, state: "EXECUTING_TASK", loaded: true }, invalid], tasks,
     task_counts: { total: 8, queued: 0, active: 1 } })));
   await page.goto("/");
   const tabs = page.getByRole("tablist", { name: "Panel sekmeleri" });
@@ -1267,6 +1278,10 @@ test("opens robots in the robots tab with their task results, from a tile or the
   const alpha = panel.getByRole("button", { name: "Robot seç: robot_alpha" });
   await expect(alpha.locator(".robot-counts")).toHaveText("Başarılı 2İptal 1Başarısız 0");
   await expect(alpha).toContainText("Yüklü");
+  // On a task with live load the chip splits into state | load and the ring carries a box badge (5 Dec 2026).
+  await expect(alpha.locator(".state-chip.split")).toHaveText("GörevdeYüklü");
+  await expect(alpha.locator(".ring-load")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Robot seç: robot_beta" }).locator(".state-chip.split")).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Robot seç: robot_beta" }).locator(".robot-counts"))
     .toHaveText("Başarılı 0İptal 0Başarısız 1");
   await expect(panel.getByText("Görev sayıları snapshot'taki 6 görevden; 2 eski kayıt dahil değil.")).toBeVisible();

@@ -176,7 +176,7 @@ export default function App() {
           </> : sideTab === "tasks" ? <TasksPanel fleet={fleet} connected={connected} layout={catalog?.layout} commands={!!catalog?.enabled}
             composer={composer} drafting={!!(draft.pickup || draft.dropoff)} onDiscardDraft={() => setDraft({})} />
             : sideTab === "robots" ? <RobotsPanel fleet={fleet} robotIds={robotIds} connected={connected} selected={activeId} open={detailsOpen}
-              onOpen={showRobot} onBack={() => setDetailsOpen(false)} tfRobots={scene.robots} />
+              onOpen={showRobot} onBack={() => setDetailsOpen(false)} tfRobots={scene.robots} layout={catalog?.layout} />
             : sideTab === "stations" ? <StationsPanel fleet={fleet} connected={connected} layout={catalog?.layout} selected={stationId}
               onOpen={setStationId} onBack={() => setStationId(undefined)} onRobot={showRobot} />
             : sideTab === "system" ? <SystemPanel fleet={fleet} connection={connection} link={link} scene={scene} />

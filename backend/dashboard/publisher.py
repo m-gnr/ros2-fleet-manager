@@ -77,6 +77,17 @@ def _robot(core, robot, sample, now, sim_ns):
             charging = "NOT_CHARGING"
 
     active = core._active_tasks_by_robot.get(robot.robot_id)
+    cargo_phase = None
+    if status == "LIVE":
+        if (active is not None and sample.task_id == active.task_id and sample.epoch == active.assignment_epoch
+                and (sample.state == "EXECUTING_TASK" or sample.cargo_phase == "UNLOADED")):
+            cargo_phase = sample.cargo_phase
+        elif active is None and sample.cargo_phase == "UNLOADING":
+            # A matched successful result may arrive before the next physical status.
+            completed = core._completed_tasks.get(sample.task_id)
+            if (completed is not None and completed.assigned_robot_id == robot.robot_id
+                    and completed.assignment_epoch == sample.epoch == robot.current_epoch):
+                cargo_phase = "UNLOADED"
     return Robot(
         robot_id=robot.robot_id, state=sample.state if sample else None, telemetry=status,
         initial_status_verified=robot.initial_status_verified,
@@ -91,6 +102,7 @@ def _robot(core, robot, sample, now, sim_ns):
         active_task_id=active.task_id if active else None,
         # Executor RobotStatus.is_loaded; withheld unless the product status itself is LIVE.
         loaded=robot.is_loaded if status == "LIVE" else None,
+        cargo_phase=cargo_phase,
     )
 
 

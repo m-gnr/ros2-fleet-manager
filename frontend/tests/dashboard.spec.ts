@@ -3,9 +3,12 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { blendPose, toScene } from "../src/scene/coordinates";
 import { frameWarehouse } from "../src/scene/framing";
 import { simTime, telemetryAge } from "../src/presentation";
+import type { Fleet, Robot } from "../src/fleet";
 
 import { backend, producer, restarted, pose, valid, invalid, fixture, feed, telemetry } from "./dashboard-fixtures";
 import { taskPad } from "../src/scene/taskPad";
+import { warehouseLayoutSchema } from "../src/scene/gridLayout";
+import { carrierSurfaceY, cartonHeight, robotVisualScale } from "../src/scene/Burger";
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/warehouse-layout", route => route.fulfill({ json: { layout: null } }));
@@ -1095,8 +1098,15 @@ test("cancels an unloaded task after confirmation, shows the stop wait and keeps
   await expect(page.getByRole("region", { name: "Son sonuçlar" }).getByTitle("web-low · İptal edildi")).toBeVisible();
 });
 
-test("carries a carton only on robots whose live Executor status reports a load", async ({ page }) => {
+test("keeps the carrier fitted and slides the carton on live load changes", async ({ page }) => {
   await trace(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => window.addEventListener("fleet-visualizer:frame", event => {
+    for (const robot of (event as CustomEvent).detail.robots) {
+      if (robot.robot_id !== "robot_beta" || !(robot.cargoProgress > 0 && robot.cargoProgress < 1)) continue;
+      Reflect.set(window, robot.loaded ? "scene_loading_carton" : "scene_unloading_carton", true);
+    }
+  }));
   let socket!: WebSocketRoute;
   await feed(page, route => {
     socket = route;
@@ -1106,12 +1116,129 @@ test("carries a carton only on robots whose live Executor status reports a load"
     tf.poses();
   });
   await page.goto("/?trace=1");
-  const loaded = () => page.evaluate(() => Object.fromEntries((Reflect.get(window, "scene_frame")?.robots ?? [])
-    .map(({ robot_id, loaded }: { robot_id: string; loaded: boolean }) => [robot_id, loaded])));
-  await expect.poll(loaded).toEqual({ robot_alpha: true, robot_beta: false });
+  const cargo = () => page.evaluate(() => Object.fromEntries((Reflect.get(window, "scene_frame")?.robots ?? [])
+    .map(({ robot_id, carrier, loaded, cargoProgress }: {
+      robot_id: string; carrier: boolean; loaded: boolean; cargoProgress: number;
+    }) => [robot_id, { carrier, loaded, cargoProgress }])));
+  const loaded = { carrier: true, loaded: true, cargoProgress: 1 };
+  const empty = { carrier: true, loaded: false, cargoProgress: 0 };
+  await expect.poll(cargo).toEqual({ robot_alpha: loaded, robot_beta: empty });
   socket.send(JSON.stringify({ ...fixture, sequence: fixture.sequence + 1,
     robots: [{ ...valid, loaded: true, telemetry: "STALE" }, { ...invalid, loaded: true }] }));
-  await expect.poll(loaded).toEqual({ robot_alpha: false, robot_beta: true });
+  await expect.poll(cargo).toEqual({ robot_alpha: empty, robot_beta: loaded });
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "scene_loading_carton"))).toBe(true);
+  socket.send(JSON.stringify({ ...fixture, sequence: fixture.sequence + 2,
+    robots: [{ ...valid, loaded: true, telemetry: "STALE" }, { ...invalid, loaded: false }] }));
+  await expect.poll(cargo).toEqual({ robot_alpha: empty, robot_beta: empty });
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "scene_unloading_carton"))).toBe(true);
+});
+
+test("loads and unloads one carton between rack shelves and the carrier", async ({ page }) => {
+  await trace(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => window.addEventListener("fleet-visualizer:frame", event => {
+    for (const crate of (event as CustomEvent).detail.stationCargo ?? []) {
+      if (crate.progress > 0 && crate.progress < 1) Reflect.set(window, "cargo_" + crate.mode, true);
+    }
+  }));
+
+  const { staticWarehouse } = await import("../src/scene/warehouseProfile.generated");
+  const layout = warehouseLayoutSchema.parse(staticWarehouse.layout);
+  function transfer(id: string) {
+    const point = layout.transfer_points.find(point => point.id === id)!;
+    return { ...point.pose, frame_id: fixture.map_frame };
+  }
+  const pickup = transfer("pick_B2");
+  const dropoff = transfer("pick_A2");
+  const shipping = transfer("delivery-01");
+  const pickupRack = layout.racks.find(rack => rack.id === "rack_B2")!;
+  const dropoffRack = layout.racks.find(rack => rack.id === "rack_A2")!;
+  const scale = robotVisualScale * (layout.robot_chassis_scale ?? 1);
+  const cartonHalfHeight = cartonHeight * scale / 2;
+  const task = { ...fixture.tasks[0], status: "EXECUTING" as const, assigned_robot_id: valid.robot_id, pickup, dropoff };
+  const robot = { ...valid, state: "EXECUTING_TASK" as const, active_task_id: task.task_id };
+  let displayedRobot: Robot = { ...robot, loaded: false, cargo_phase: "MOVING_TO_PICKUP" };
+  let displayedTask: Fleet["tasks"][number] = task;
+  let serviceDelivery: Fleet["tasks"][number] | undefined;
+  let publish!: () => void;
+  let arrivedAtDropoff = false;
+  await feed(page, socket => {
+    const tf = telemetry(socket);
+    tf.connect();
+    let sequence = fixture.sequence;
+    let stamp = 1_000_000_000;
+    publish = () => {
+      socket.send(JSON.stringify({ ...fixture, sequence: ++sequence, robots: [displayedRobot, invalid],
+        tasks: serviceDelivery ? [displayedTask, serviceDelivery] : [displayedTask] }));
+      stamp += 100_000_000;
+      const point = arrivedAtDropoff ? dropoff : pickup;
+      tf.sample(valid.robot_id, point.x, point.y, stamp);
+      tf.sample(invalid.robot_id, 2, -1, stamp);
+    };
+    publish();
+    const timer = setInterval(publish, 200);
+    socket.onClose(() => clearInterval(timer));
+  });
+  const station = () => page.evaluate(() => Reflect.get(window, "scene_frame")?.stationCargo);
+  const localCartonVisible = () => page.evaluate(id => Reflect.get(window, "scene_frame")?.robots.find(
+    (entry: { robot_id: string }) => entry.robot_id === id)?.cartonVisible, robot.robot_id);
+  function expectOnRack(position: number[], rack: typeof pickupRack) {
+    expect(position[0]).toBeGreaterThan(rack.bounds.x_min);
+    expect(position[0]).toBeLessThan(rack.bounds.x_max);
+    expect(-position[2]).toBeGreaterThan(rack.bounds.y_min);
+    expect(-position[2]).toBeLessThan(rack.bounds.y_max);
+    expect(position[1] - cartonHalfHeight).toBeCloseTo(rack.height * 0.34);
+  }
+
+  await page.goto("/?trace=1");
+  await page.getByRole("button", { name: "Üstten", exact: true }).click();
+  await expect.poll(station).toMatchObject([{ mode: "staged", rackId: pickupRack.id }]);
+  const [staged] = await station();
+  expectOnRack(staged.position, pickupRack);
+
+  displayedRobot = { ...robot, loaded: false, cargo_phase: "LOADING" };
+  publish();
+  await expect.poll(station).toMatchObject([{ mode: "loading", shelf: staged.shelf, progress: 1 }]);
+  const [loaded] = await station();
+  expect(loaded.position[2]).toBeCloseTo(-pickup.y, 1);
+  expect(loaded.position[1] - cartonHalfHeight).toBeCloseTo(carrierSurfaceY * scale);
+  await expect.poll(localCartonVisible).toBe(false);
+  expect(await page.evaluate(() => Reflect.get(window, "cargo_loading"))).toBe(true);
+
+  displayedRobot = { ...robot, loaded: true, cargo_phase: "MOVING_TO_DROPOFF" };
+  publish();
+  await expect.poll(station).toEqual([]);
+  await expect.poll(localCartonVisible).toBe(true);
+
+  arrivedAtDropoff = true;
+  displayedRobot = { ...robot, loaded: true, cargo_phase: "UNLOADING" };
+  publish();
+  await expect.poll(station).toMatchObject([{ mode: "unloading", progress: 1 }]);
+  const [unloaded] = await station();
+  expectOnRack(unloaded.position, dropoffRack);
+  await expect.poll(localCartonVisible).toBe(false);
+  expect(await page.evaluate(() => Reflect.get(window, "cargo_unloading"))).toBe(true);
+
+  // The terminal result can be visible one snapshot before the Executor reports an empty carrier.
+  displayedRobot = { ...robot, active_task_id: null, loaded: true, cargo_phase: "UNLOADED" };
+  displayedTask = { ...task, status: "COMPLETED", finished_sim_ns: "2000000000" };
+  publish();
+  await expect.poll(station).toMatchObject([{ mode: "delivered", rackId: dropoffRack.id, position: unloaded.position }]);
+  await expect.poll(localCartonVisible).toBe(false);
+
+  displayedRobot = { ...valid, state: "IDLE", loaded: false, cargo_phase: null };
+  publish();
+  await expect.poll(station).toMatchObject([{ mode: "delivered", position: unloaded.position }]);
+  await expect.poll(localCartonVisible).toBe(false);
+
+  serviceDelivery = { ...displayedTask, task_id: "shipped-task", dropoff: shipping, finished_sim_ns: "1000000000" };
+  publish();
+  await expect.poll(station).toEqual(expect.arrayContaining([
+    expect.objectContaining({ mode: "delivered", shelf: "delivery-01" }),
+    expect.objectContaining({ mode: "delivered", rackId: dropoffRack.id }),
+  ]));
+  const serviceCrate = (await station()).find((crate: { shelf: string }) => crate.shelf === "delivery-01");
+  expect(serviceCrate.position[1] - cartonHalfHeight).toBeCloseTo(0.37);
 });
 
 test("switches the side panel to the tasks tab with queue, running work, attention and robot results", async ({ page }) => {

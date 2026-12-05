@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { rackShelfLevel, serviceShelfSize, type CargoShelf } from './cargoShelves'
 import { Boxes } from './Warehouse'
 import { FloorSigns } from './FloorSigns'
 import { rectangle, type GridLayout } from './gridLayout'
@@ -30,7 +31,7 @@ function noise(a: number, b: number, c: number) {
   return v - Math.floor(v)
 }
 
-function rackBoxes(rack: GridLayout['racks'][number], rackIndex: number): DecorBox[] {
+function rackBoxes(rack: GridLayout['racks'][number], rackIndex: number, transferBays?: ReadonlySet<number>): DecorBox[] {
   const { x, z, width, depth } = rectangle(rack.bounds)
   const { height, bays } = rack
   const boxes: DecorBox[] = []
@@ -42,7 +43,7 @@ function rackBoxes(rack: GridLayout['racks'][number], rackIndex: number): DecorB
     // Diagonal-free cross tie between front and back upright.
     for (const level of [.3, .62, .94]) boxes.push([ux, level * height, z, .03, .03, depth - upright, rackColors.upright])
   }
-  const levels = [0, .34, .67]
+  const levels = [0, rackShelfLevel, .67]
   for (const [li, level] of levels.entries()) {
     const floorLevel = li === 0
     const deckY = floorLevel ? .0 : level * height
@@ -51,6 +52,10 @@ function rackBoxes(rack: GridLayout['racks'][number], rackIndex: number): DecorB
     }
     for (let i = 0; i < bays; i++) {
       const px = x - width / 2 + (i + .5) * bay
+      if (level === rackShelfLevel && transferBays?.has(i)) {
+        boxes.push([px, deckY - .015, z, bay - upright, .03, depth * .94, rackColors.deck])
+        continue
+      }
       const seed = noise(rackIndex, i, li)
       if (seed < .16) continue // an empty slot now and then
       const palletW = bay * .82
@@ -113,7 +118,7 @@ function concreteTexture(width: number, depth: number) {
   return texture
 }
 
-function warehouseGeometry(layout: GridLayout) {
+function warehouseGeometry(layout: GridLayout, shelves: ReadonlyMap<string, CargoShelf>) {
   const { x_min, x_max, y_min, y_max } = layout.bounds
   const { door, wall_height_m: h } = layout
   const sides = [
@@ -182,16 +187,32 @@ function warehouseGeometry(layout: GridLayout) {
   if (parkingZone && parkingZone.bounds.x_min > 10) {
     paint.push([5.25, -.020, -6.625, 1.38, .006, 3.63, '#e3e9eb'])
   }
-  const racks = layout.racks.map(rack => {
-    return { id: rack.id, boxes: rackBoxes(rack, layout.racks.indexOf(rack)) }
-  })
+  const transferBays = new Map<string, Set<number>>()
+  for (const shelf of shelves.values()) {
+    if (!shelf.rack) continue
+    const { id, bay } = shelf.rack
+    if (!transferBays.has(id)) transferBays.set(id, new Set())
+    transferBays.get(id)!.add(bay)
+  }
+  const racks = layout.racks.map((rack, index) => ({
+    id: rack.id, boxes: rackBoxes(rack, index, transferBays.get(rack.id)),
+  }))
   return { deck, walls, racks, paint }
 }
 
-export const GridWarehouse = memo(function GridWarehouse({ layout, points, softShadows }: {
-  layout: GridLayout; points: OperationPoint[]; softShadows: boolean
+const { length, width, height } = serviceShelfSize
+const serviceShelfBoxes: DecorBox[] = [
+  [0, height - .025, 0, length, .05, width, rackColors.deck],
+  ...[-1, 1].flatMap(x => [-1, 1].map(z => [
+    x * (length / 2 - .03), (height - .05) / 2, z * (width / 2 - .03),
+    .045, height - .05, .045, rackColors.upright,
+  ] as DecorBox)),
+]
+
+export const GridWarehouse = memo(function GridWarehouse({ layout, points, shelves, softShadows }: {
+  layout: GridLayout; points: OperationPoint[]; shelves: ReadonlyMap<string, CargoShelf>; softShadows: boolean
 }) {
-  const { deck, walls, racks, paint } = useMemo(() => warehouseGeometry(layout), [layout])
+  const { deck, walls, racks, paint } = useMemo(() => warehouseGeometry(layout, shelves), [layout, shelves])
   const concrete = useMemo(() => concreteTexture(deck.width, deck.depth), [deck.width, deck.depth])
   useEffect(() => () => concrete.dispose(), [concrete])
   const pointLocations = points.filter(point => point.kind === 'CHARGING' || point.kind === 'PARKING' ||
@@ -241,6 +262,10 @@ export const GridWarehouse = memo(function GridWarehouse({ layout, points, softS
       {racks.map(({ id, boxes }) => <group name={id} key={id} userData={{ cutaway: true, gridRack: true }}>
         <Boxes name={id + '-structure'} boxes={boxes} shadow />
       </group>)}
+      {[...shelves.values()].filter(shelf => !shelf.rack).map(({ key, position: [x, , z], yaw }) =>
+        <group key={key} position={[x, 0, z]} rotation-y={yaw}>
+          <Boxes name={`transfer-shelf:${key}`} boxes={serviceShelfBoxes} shadow />
+        </group>)}
       <FloorSigns custom={[...signs, ...waitingSign]} />
     </group>
   </group>

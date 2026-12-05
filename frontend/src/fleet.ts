@@ -24,6 +24,7 @@ const robot = z.object({
   active_task_id: z.string().nullable(),
   // Executor-reported load (RobotStatus.is_loaded); null unless product status is LIVE.
   loaded: z.boolean().nullable().default(null),
+  cargo_phase: z.enum(["MOVING_TO_PICKUP", "LOADING", "MOVING_TO_DROPOFF", "UNLOADING", "UNLOADED"]).nullish(),
 });
 
 const task = z.object({

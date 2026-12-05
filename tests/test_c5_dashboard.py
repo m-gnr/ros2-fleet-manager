@@ -15,6 +15,7 @@ from backend.dashboard import api, publisher
 from backend.dashboard.models import MAX_BYTES, SOURCE_TTL_NS, FleetSnapshot, SourceSnapshot, WireSnapshot
 from backend.fleet_manager.builder import build_fleet_manager_from_config
 from backend.fleet_manager.domain import Pose2D, RobotState
+from backend.fleet_manager.domain.constants import TaskPhase, TaskResultStatus
 from backend.fleet_manager.event_loop import Event, FleetEventLoop
 from backend.fleet_manager.persistence.store import SQLiteStore
 
@@ -94,6 +95,82 @@ def test_committed_physical_status_battery_and_ownership(tmp_path):
             assert blocked.telemetry == blocked.pose_reliability == blocked.battery_reliability == "BLOCKED"
             assert blocked.pose.x == 2 and blocked.battery_energy_wh is None
             assert store.connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        finally:
+            await consumer.close()
+
+    with closing(SQLiteStore(tmp_path / "fleet.sqlite3")) as store:
+        asyncio.run(scenario(store))
+
+
+@pytest.mark.parametrize("result_first", [True, False])
+def test_cargo_phase_requires_live_status_for_current_assignment(tmp_path, result_first):
+    class Routes:
+        def get_path_distance(self, robot_id, start, goal):
+            return 1.0
+
+    async def scenario(store):
+        core, robot_ids = build_fleet_manager_from_config(route_provider=Routes())
+        now = [15.0]
+        sim_ns = 10_000_000_000
+        consumer = FleetEventLoop(store, core, clock=lambda: now[0])
+        consumer.bind_battery_clock(lambda: sim_ns)
+        consumer.enable_dashboard_sampling()
+        await consumer.start()
+        session = str(uuid4())
+        task_id = "cargo-test"
+
+        def robot():
+            return publisher.project(consumer.dashboard_sample(), "scenario", 1, datetime.now(timezone.utc)).robots[0]
+
+        async def status(seq, **changes):
+            payload = dict(robot_id=robot_ids[0], status_seq=seq, publisher_session_id=session,
+                           current_epoch=1, current_task_id=task_id, state=RobotState.STATE_EXECUTING_TASK,
+                           current_phase=TaskPhase.PHASE_LOADING, is_loaded=False, timestamp_sec=now[0],
+                           source_status_ns=sim_ns, pose=Pose2D(3, 4), pose_sample_ns=sim_ns,
+                           battery_soc_percent=80.0, battery_energy_wh=80.0, battery_sample_ns=sim_ns,
+                           battery_valid_until=now[0] + 2)
+            payload.update(changes)
+            return await consumer.submit(Event("ROBOT_STATUS", payload))
+
+        try:
+            assert await status(1, current_epoch=0, current_task_id=None, state=RobotState.STATE_IDLE,
+                                current_phase=TaskPhase.PHASE_NONE) == "APPLIED"
+            assert await consumer.submit(Event("SUBMIT_TASK", dict(
+                task_id=task_id, pickup_pose=Pose2D(1, 1), dropoff_pose=Pose2D(2, 2), created_at=now[0],
+            ))) == "APPLIED"
+            await consumer.submit(Event("TICK", {"current_time": now[0]}))
+            assert robot().active_task_id == task_id
+            assert robot().cargo_phase is None
+            assert await status(2, current_task_id="other-task") == "STALE"
+            assert robot().cargo_phase is None
+            assert await status(3, current_epoch=0) == "STALE"
+            assert robot().cargo_phase is None
+            assert await status(4) == "APPLIED"
+            assert (robot().cargo_phase, robot().loaded) == ("LOADING", False)
+            assert await status(5, current_phase=TaskPhase.PHASE_UNLOADING, is_loaded=True) == "APPLIED"
+            assert (robot().cargo_phase, robot().loaded) == ("UNLOADING", True)
+
+            assignment = consumer.core.tracker.get_robot(robot_ids[0])
+            result = Event("ACTION_RESULT", dict(robot_id=assignment.robot_id, task_id=task_id,
+                           goal_uuid=assignment.active_goal_uuid, assignment_epoch=assignment.current_epoch,
+                           completed_epoch=assignment.current_epoch, result_status=TaskResultStatus.STATUS_SUCCEEDED))
+
+            async def unloaded_status():
+                return await status(6, current_task_id=None, state=RobotState.STATE_IDLE,
+                                    current_phase=TaskPhase.PHASE_NONE)
+
+            if result_first:
+                assert await consumer.submit(result) == "APPLIED"
+                assert (robot().active_task_id, robot().cargo_phase, robot().loaded) == (None, "UNLOADED", True)
+                assert await unloaded_status() == "APPLIED"
+            else:
+                assert await unloaded_status() == "APPLIED"
+                assert (robot().active_task_id, robot().cargo_phase, robot().loaded) == (task_id, "UNLOADED", False)
+                assert await consumer.submit(result) == "APPLIED"
+            assert (robot().active_task_id, robot().cargo_phase, robot().loaded) == (None, None, False)
+
+            now[0] += 2.1
+            assert (robot().telemetry, robot().cargo_phase, robot().loaded) == ("STALE", None, None)
         finally:
             await consumer.close()
 

@@ -203,6 +203,22 @@ Kullanıcı isteği: görevdeki robotun yüklü olup olmadığı zor anlaşılı
 - **Geçmiş:** Liste `finished_sim_ns` alanına göre en son biten üstte sıralanır; bitiş damgası olmayan kayıtlar sonda snapshot sırasını korur. Satırda robot rengi ve adı, alım → teslim, ▶ başlangıç (son atama, `assigned_sim_ns`), ⚑ bitiş (`finished_sim_ns`), yürütme süresi ve bitişten bu yana geçen süre ("3 dk önce") vardır. Görev kimliği satırdan kaldırıldı, ipucunda ve ayrıntıda kalır. Genel görünümdeki "Son sonuçlar" ve robot ayrıntısındaki "Son görevler" aynı sıralamayı kullanır.
 - **Saat:** Anlar simülasyon saatidir (Gazebo `/clock`); ilk saatte `dd:ss`, sonrasında `s:dd:ss` biçimindedir. "… önce" değeri snapshot'taki en yeni `/clock` damgasına göre hesaplanır. Üst çubuktaki duvar saatiyle eşleşmez; bunun için backend'in bitişte UTC kaydetmesi gerekir. Bu seçenek kullanıcıya sunuldu, seçilmedi.
 
+## TurtleBot taşıma tablası — 5 Aralık 2026
+
+3B panelde TurtleBot3 Burger'ın LiDAR üstüne dört destekli, kaydırmaz raylı bir yük tablası eklendi. Tabla hem yüklü hem yüksüz görünür. Canlı Executor yük durumu değiştiğinde koli tablanın arkasından yaklaşık 0,42 saniyede kayarak yerleşir, teslimde arkaya doğru çıkar. İlk açılışta koli son doğrulanmış durumda gösterilir. Telemetri belirsizleşirse koli gizlenir. Azaltılmış hareket tercihi geçişi atlar. Koli hareketi paneldeki bir görsel geçiştir; robotun hareketi TF akışından gelir.
+
+**Doğrulama:** Frontend'de `playwright test tests/dashboard.spec.ts tests/visualize-v1.spec.ts --grep 'keeps the carrier|three live robots and task roles' --workers=1` koşusunda iki test geçti. Tarayıcı örnekleri tablanın kalıcılığını, koli giriş ve çıkışının ara karelerini, bayat telemetride kolinin gizlenmesini ve kamera davranışını kapsadı. Açık demo oturumunda üç yüksüz robotun tablası ayrı bir tarayıcıdan görüntülendi. Canlı yükleme ve bırakma **henüz denenmedi**.
+
+### Alım ve teslim animasyonları
+
+Robot alım noktasına giderken 3B panel koliyi alım rafında gösterir. Executor `LOADING` fazına geçtiğinde koli raf gözünden çıkıp tablaya kayar. Robot taşımaya başladığında koli canlı yük durumu ile tablaya bağlı kalır. `UNLOADING` fazında koli tabladan teslim rafına kayar ve görev tamamlanınca orada görünür. Panel görev geçmişinden raf gözü başına bir temsilî koli gösterir. Sonraki bir alım o gözdeki koliyi kaldırır.
+
+İlk uygulamadaki zemin konumları raf yüzeylerine taşındı. Panel, transfer kataloğundaki `rack_id` ile ilgili rafı bulur ve yaklaşma noktasına yakın ilk yükseltilmiş raf gözünü ayırır. Mal kabul, paketleme, sevkiyat ve kalite noktaları gibi raf bağlantısı olmayan katalog girişleri, 37 cm yüksekliğinde bir transfer rafı kullanır. Katalog eşleşmesi olmayan koordinatlarda eldeki Executor yük bilgisi robotun tablasında gösterilir.
+
+Geçiş yaklaşık 0,85 saniye sürer. Azaltılmış hareket tercihinde geçişin son konumu doğrudan gösterilir. Robot pozu TF'den gelir. Koli konumları 3B panele aittir. Faz alanı gelmediğinde mevcut kısa tabla geçişi kullanılabilir. [Faz alanı sözleşmesi](c5-readonly-api.md#zaman-sıra-ve-tazelik)
+
+**DOĞRULANDI** durumundaki otomatik kontroller yük ve sonuç mesajlarının iki geliş sırasını, 3B geçişin ara karelerini ve raf yüzeylerini kapsar. Canlı Gazebo görevi **HENÜZ TEST EDİLMEDİ**. [Doğrulama ve komutlar](../validation/c5/load-and-history-2026-12-05.md#alım-ve-teslim-animasyonları)
+
 ## İstasyonlar sekmesi — 3 Aralık 2026
 
 Üst çubuktaki dördüncü sekme. Durum: **IMPLEMENTED** (yalnız frontend; backend, IDL ve snapshot değişmedi), tarayıcı testinde fixture ile **DOĞRULANDI**, kullanıcı canlı demoda denediğini bildirdi (3 Aralık 2026; bu kayıtta komut/çıktı yok). Taslak kullanıcıya gösterildi ve onaylandı. Ayrıntılar: [doğrulama kaydı](../validation/c5/stations-tab-2026-12-03.md).

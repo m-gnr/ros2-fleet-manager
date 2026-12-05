@@ -13,6 +13,8 @@ import { useSettings } from "./settings";
 import { useGridLayout } from "./scene/useGridLayout";
 import { useCostmap } from "./scene/Costmap";
 import { operationPoints } from "./scene/operationPoints";
+import { describeCargo } from "./scene/cargoPresentation";
+import { cargoShelves } from "./scene/cargoShelves";
 import { previewTarget, type TaskDraft } from "./scene/taskDraft";
 import { t } from "./i18n";
 
@@ -84,9 +86,11 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
   const target = previewTarget(layout, draft);
   const preview = useMemo(() => draft.pickup && target ? [draft.pickup, target] as const : undefined, [draft.pickup, target]);
   // Keyed by content so snapshot churn does not re-render the memoised 3D scene.
-  const loadedKey = connected ? (fleet?.robots ?? [])
-    .filter(robot => robot.telemetry === 'LIVE' && robot.loaded).map(robot => robot.robot_id).join(',') : '';
-  const loadedRobots = useMemo(() => new Set(loadedKey ? loadedKey.split(',') : []), [loadedKey]);
+  const loadKey = JSON.stringify(connected ? (fleet?.robots ?? []).flatMap(robot =>
+    robot.telemetry === 'LIVE' && robot.loaded !== null ? [[robot.robot_id, robot.loaded]] : []) : []);
+  const robotLoads = useMemo(() => new Map<string, boolean>(JSON.parse(loadKey)), [loadKey]);
+  const shelves = useMemo(() => cargoShelves(layout), [layout]);
+  const cargo = useMemo(() => describeCargo(fleet, connected, shelves), [fleet, connected, shelves]);
   const bayNames = useMemo(() => new Map(layout?.transfer_points.map(point => [point.id, point.label ?? point.id]) ?? []), [layout]);
   const bayName = (id: string) => bayNames.get(id) ?? id;
   const selection = useMemo(() => ({
@@ -124,7 +128,7 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
       {layout ? <>
         <SceneBoundary>
           <Suspense fallback={<p className="scene-message" role="status">{t("3D depo yükleniyor…")}</p>}>
-            <Scene showExterior={showExterior} layout={layout} costmap={showCostmap ? costmap : undefined} feed={feed} command={command} lowQuality={lowQuality} labels={labels} markers={markers} parkLabels={parkLabels} bayLabels={bayLabels} preview={preview} bayNames={bayNames} selection={selection} loadedRobots={loadedRobots}
+            <Scene showExterior={showExterior} layout={layout} costmap={showCostmap ? costmap : undefined} feed={feed} command={command} lowQuality={lowQuality} labels={labels} markers={markers} parkLabels={parkLabels} bayLabels={bayLabels} preview={preview} bayNames={bayNames} selection={selection} robotLoads={robotLoads} cargo={cargo} shelves={shelves}
               robotIds={robotIds} robotStates={robotStates} points={points} activePointKey={popupPoint?.key} tooltip={tooltip} selected={selected} onSelect={onSelect} routes={routes} trace={trace}
               onPointHover={key => setPointPopup(current => current?.pinned ? current : { key, pinned: false })}
               onPointLeave={key => setPointPopup(current => current?.key === key && !current.pinned ? null : current)}
@@ -167,8 +171,8 @@ export function ScenePanel({ fleet, connected, feed, view, robotIds, selected, o
               if (node) labels.set(id, node);
               else labels.delete(id);
             }} className={`scene-label ${status.toLowerCase()} ${isSelected ? "selected" : ""}`}
-              data-loaded={loadedRobots.has(id) || undefined} style={{ color: robotIdentityColor(id) }}>
-              {loadedRobots.has(id) && <Package size={11} className="scene-label-load" aria-label={t("Yüklü")} role="img" />}
+              data-loaded={robotLoads.get(id) || undefined} style={{ color: robotIdentityColor(id) }}>
+              {robotLoads.get(id) && <Package size={11} className="scene-label-load" aria-label={t("Yüklü")} role="img" />}
               <span>{id}</span><i className="scene-label-dot" data-status={status} aria-label={status} role="img" />
             </span>
           </Fragment>;

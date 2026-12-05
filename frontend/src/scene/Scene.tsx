@@ -5,7 +5,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
-import { Burger, burgerSize, frontMarkerX, robotVisualScale } from './Burger'
+import { Burger, burgerSize, carrierSurfaceY, cartonHeight, frontMarkerX, robotVisualScale } from './Burger'
+import { CargoTransfers } from './CargoTransfers'
+import type { CargoScene } from './cargoPresentation'
+import type { CargoShelf } from './cargoShelves'
 import {
   followDistance, followTarget, maxCameraDistance, minCameraDistance, startOffset, targetHeight, topAngle,
   type CameraCommand,
@@ -46,8 +49,10 @@ type SceneProps = {
   preview?: readonly [pickup: string, dropoff: string]
   /** Short catalog names printed on transfer pads, and the operator's current picks. */
   bayNames?: ReadonlyMap<string, string>
-  /** Robots whose Executor reports a load (LIVE product status only). */
-  loadedRobots?: ReadonlySet<string>
+  /** Loaded and unloaded readings from live Executor status. */
+  robotLoads: ReadonlyMap<string, boolean>
+  cargo: CargoScene
+  shelves: ReadonlyMap<string, CargoShelf>
   selection?: TransferSelection
   points: OperationPoint[]
   activePointKey?: string
@@ -74,7 +79,7 @@ function overlaps(a: ScreenRect, b: ScreenRect) {
   return a.left < b.right + 4 && a.right + 4 > b.left && a.top < b.bottom + 3 && a.bottom + 3 > b.top
 }
 
-function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, parkLabels, bayLabels, points, activePointKey, tooltip, robotIds, selected, onSelect, trace, routes, loadedRobots }: SceneProps) {
+function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, parkLabels, bayLabels, points, activePointKey, tooltip, robotIds, selected, onSelect, trace, routes, robotLoads, cargo }: SceneProps) {
   const visualScale = robotVisualScale * (grid?.robot_chassis_scale ?? 1)
   const models = useRef(new Map<string, Group>()).current
   const orbit = useRef<OrbitControls | null>(null)
@@ -171,7 +176,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
         const box = new Box3().setFromObject(object)
         if (trace) decorBounds.push({ name: object.name, min: box.min.toArray(), max: box.max.toArray() })
         // Expand the sightline test by the Burger envelope so partial cover also triggers a cutaway.
-        box.expandByScalar(Math.hypot(burgerSize.length, burgerSize.width, burgerSize.height) * visualScale / 2)
+        box.expandByScalar(Math.hypot(burgerSize.length, burgerSize.width, carrierSurfaceY) * visualScale / 2)
         cutaways.current.push({ object, bounds: box })
       })
       if (trace) gl.domElement.dispatchEvent(new CustomEvent('fleet-visualizer:warehouse-bounds', {
@@ -334,7 +339,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
     }
     for (const root of models.values()) {
       if (!root.visible) continue
-      body.copy(root.position).addScaledVector(camera.up, burgerSize.height / 2)
+      body.copy(root.position).addScaledVector(camera.up, carrierSurfaceY * visualScale / 2)
       const distance = ray.direction.copy(body).sub(camera.position).length()
       ray.direction.normalize()
       ray.origin.copy(camera.position)
@@ -344,6 +349,12 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
           object.visible = false
         }
       }
+    }
+
+    const stationCargo = scene.getObjectByName('station-cargo')
+    for (const carton of stationCargo?.children ?? []) {
+      const rackId = carton.userData.rackId
+      if (rackId) carton.visible = environment.getObjectByName(rackId)?.visible ?? false
     }
 
     const placements: LabelPlacement[] = []
@@ -378,7 +389,7 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
       const right = x + label.offsetWidth * scale / 2
       const height = label.offsetHeight * scale
       front.copy(root.position)
-      front.y += burgerSize.height * visualScale
+      front.y += (carrierSurfaceY + (robotLoads.get(id) ? cartonHeight : 0)) * visualScale
       front.project(camera)
       const bodyTop = (1 - front.y) / 2 * size.height
       const bodyRadius = grid ? Math.max(radius, Math.abs(y - bodyTop) * 1.45) : radius
@@ -484,8 +495,12 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
           fraction: Math.max(0, (now - measured.receivedAt) / blendMs),
         } : undefined
         screen.copy(root.position).addScaledVector(camera.up, burgerSize.height / 2).project(camera)
+        const carton = root.getObjectByName('robot-cargo')
         roots.push({ robot_id: id, pose: root.position.toArray(), yaw: root.rotation.y, visible: root.visible,
-          loaded: !!root.getObjectByName('robot-cargo'),
+          loaded: robotLoads.get(id) === true,
+          carrier: !!root.getObjectByName('robot-carrier'),
+          cargoProgress: carton?.userData.transferProgress,
+          cartonVisible: carton?.visible,
           status: sample?.status, blend, screen: [(screen.x + 1) / 2, (1 - screen.y) / 2] })
         if (!root.visible || !measured || blending || tracedPoses.has(measured)) continue
         tracedPoses.add(measured)
@@ -505,6 +520,8 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
           at: now, interpolating: !!selectedRoot?.blend, visible: !!selectedRoot?.visible,
           blend: selectedRoot?.blend, pose: selectedRoot?.pose ?? [0, 0, 0], yaw: selectedRoot?.yaw ?? 0,
           robots: roots, selected, mode: nextMode, reset: command.reset, transitioning: transitioning.current,
+          stationCargo: stationCargo?.children.filter(crate => crate.visible)
+            .map(crate => ({ ...crate.userData, position: crate.position.toArray() })),
           target: controls.target.toArray(), camera: camera.position.toArray(),
           calls: gl.info.render.calls, triangles: gl.info.render.triangles,
           geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
@@ -547,19 +564,23 @@ function Vehicles({ layout: grid, feed, command, lowQuality, labels, markers, pa
     }
   }, trace ? 1 : 0)
 
-  return robotIds.map(id => <group key={id}
-    ref={root => { if (root) models.set(id, root); else models.delete(id) }}
-    name={`robot-ros-pose:${id}`} visible={false}
-    onClick={event => {
-      if (event.eventObject.visible && event.delta <= 4) {
-        event.stopPropagation()
-        onSelect(id)
-      }
-    }}>
-    <group scale={visualScale} name="robot-visual-scale">
-      <Burger color={robotIdentityColor(id)} softShadows={!lowQuality} loaded={!!loadedRobots?.has(id)} />
-    </group>
-  </group>)
+  return <>
+    {robotIds.map(id => <group key={id}
+      ref={root => { if (root) models.set(id, root); else models.delete(id) }}
+      name={`robot-ros-pose:${id}`} visible={false}
+      onClick={event => {
+        if (event.eventObject.visible && event.delta <= 4) {
+          event.stopPropagation()
+          onSelect(id)
+        }
+      }}>
+      <group scale={visualScale} name="robot-visual-scale">
+        <Burger color={robotIdentityColor(id)} softShadows={!lowQuality} loaded={robotLoads.get(id) ?? null}
+          hideCargo={cargo.hideOnRobot.has(id)} />
+      </group>
+    </group>)}
+    <CargoTransfers cargo={cargo} robots={models} scale={visualScale} />
+  </>
 }
 
 const previewColor = '#6554b5'
@@ -605,7 +626,7 @@ export default memo(function Scene(props: SceneProps) {
     fallback={<p className="scene-message">{t("3D görünüm için WebGL desteği gerekiyor.")}</p>}>
     <SkyBackground exterior={props.showExterior} />
     <Lighting shadows={!props.lowQuality} />
-    {props.layout ? <GridWarehouse layout={props.layout} points={props.points} softShadows={!props.lowQuality} />
+    {props.layout ? <GridWarehouse layout={props.layout} points={props.points} shelves={props.shelves} softShadows={!props.lowQuality} />
       : <WarehouseEnvironment softShadows={!props.lowQuality} />}
     {props.layout && <Exterior layout={props.layout} visible={props.showExterior} />}
     <PreviewArc points={props.points} preview={props.preview} />

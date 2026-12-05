@@ -7,6 +7,7 @@ MAX_BYTES = 512 * 1024
 SOURCE_TTL_NS = 1_500_000_000
 
 Reliability = Literal["LIVE", "STALE", "NO_DATA", "BLOCKED", "UNAVAILABLE"]
+CargoPhase = Literal["MOVING_TO_PICKUP", "LOADING", "MOVING_TO_DROPOFF", "UNLOADING", "UNLOADED"]
 
 
 class DisplayModel(BaseModel):
@@ -40,6 +41,7 @@ class Robot(DisplayModel):
     charging_station_id: str | None
     active_task_id: str | None
     loaded: bool | None = None
+    cargo_phase: CargoPhase | None = None
 
 
 class Task(DisplayModel):

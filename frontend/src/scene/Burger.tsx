@@ -1,13 +1,18 @@
 import { memo, useLayoutEffect, useRef } from 'react'
-import { DataTexture, LinearFilter, RGBAFormat } from 'three'
-import type { Group, Mesh } from 'three'
+import { useFrame, useThree } from '@react-three/fiber'
+import { DataTexture, LinearFilter, MathUtils, Mesh, MeshStandardMaterial, RGBAFormat } from 'three'
+import type { Group } from 'three'
 
 // Visual envelope in metres, based on the ROBOTIS Burger dimensions.
 export const burgerSize = { length: 0.138, width: 0.178, height: 0.192 } as const
 export const robotVisualScale = 1.30
 export const frontMarkerX = 0.27
+export const carrierSurfaceY = 0.220
+export const cartonHeight = 0.09
 const wheelRadius = 0.033
 const wheelWidth = 0.024
+const carrierX = -0.004
+const transferDurationSec = 0.42
 
 function ContactShadow() {
   const mesh = useRef<Mesh>(null)
@@ -43,37 +48,95 @@ const castAll = (group: Group | null) => group?.traverse(object => { object.cast
 const plate = '#24272a'
 const metal = '#c3c9cb'
 
-function Cargo() {
-  // Carrier plate on short standoffs above the LiDAR, holding one taped carton.
-  return <group name="robot-cargo" position={[-0.004, burgerSize.height + 0.012, 0]}>
-    {[-0.046, 0.046].flatMap(x => [-0.046, 0.046].map(z =>
-      <mesh key={x + ':' + z} position={[x, 0.006, z]}>
-        <cylinderGeometry args={[0.0035, 0.0035, 0.024, 8]} />
-        <meshStandardMaterial color={metal} metalness={0.4} roughness={0.4} />
+function Carrier({ color }: { color: string }) {
+  return <group name="robot-carrier" position={[carrierX, 0, 0]}>
+    {[-0.048, 0.048].flatMap(x => [-0.048, 0.048].map(z =>
+      <mesh key={x + ':' + z} position={[x, 0.174, z]}>
+        <cylinderGeometry args={[0.004, 0.004, 0.068, 8]} />
+        <meshStandardMaterial color={metal} metalness={0.35} roughness={0.46} />
       </mesh>))}
-    <mesh position={[0, 0.019, 0]}>
-      <boxGeometry args={[0.13, 0.005, 0.13]} />
-      <meshStandardMaterial color="#4b5054" roughness={0.6} />
+    <mesh receiveShadow position={[0, 0.212, 0]}>
+      <boxGeometry args={[0.146, 0.008, 0.141]} />
+      <meshStandardMaterial color="#3e484f" roughness={0.58} metalness={0.32} />
     </mesh>
-    <group position={[0, 0.067, 0]}>
-      <mesh>
-        <boxGeometry args={[0.122, 0.09, 0.118]} />
-        <meshStandardMaterial color="#b98a55" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.0455, 0]}>
-        <boxGeometry args={[0.124, 0.002, 0.022]} />
-        <meshStandardMaterial color="#d6b47c" roughness={0.5} />
-      </mesh>
-      <mesh position={[0.0615, 0.008, 0.02]}>
-        <boxGeometry args={[0.001, 0.03, 0.04]} />
-        <meshStandardMaterial color="#f2efe6" roughness={0.7} />
-      </mesh>
-    </group>
+    {[-0.049, -0.0245, 0, 0.0245, 0.049].map(z =>
+      <mesh key={z} position={[0, 0.218, z]}>
+        <boxGeometry args={[0.132, 0.004, 0.009]} />
+        <meshStandardMaterial color="#252e34" roughness={0.88} />
+      </mesh>)}
+    {[-1, 1].map(side =>
+      <mesh key={side} position={[0, 0.212, side * 0.071]}>
+        <boxGeometry args={[0.14, 0.004, 0.002]} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.12} roughness={0.46} />
+      </mesh>)}
   </group>
 }
 
-export const Burger = memo(function Burger({ color, softShadows, loaded = false }: {
-  color: string; softShadows: boolean; loaded?: boolean
+function drawCargo(cargo: Group, progress: number, hidden: boolean) {
+  const eased = MathUtils.smoothstep(progress, 0, 1)
+  const opacity = MathUtils.smoothstep(progress, 0, 0.38)
+  cargo.userData.transferProgress = progress
+  cargo.visible = progress > 0 && !hidden
+  cargo.position.set(carrierX - (1 - eased) * 0.116, carrierSurfaceY + cartonHeight / 2, 0)
+  for (const object of cargo.children) {
+    if (object instanceof Mesh && object.material instanceof MeshStandardMaterial) {
+      object.material.opacity = opacity
+      object.material.depthWrite = opacity === 1
+      object.castShadow = opacity === 1
+    }
+  }
+}
+
+function Cargo({ loaded, hidden }: { loaded: boolean | null; hidden: boolean }) {
+  const group = useRef<Group>(null)
+  const previous = useRef(loaded)
+  const wasHidden = useRef(hidden)
+  const target = loaded === true ? 1 : 0
+  const progress = useRef(target)
+  const invalidate = useThree(state => state.invalidate)
+  useLayoutEffect(() => {
+    // A world-space transfer owns the carton until it hands back to the carrier.
+    if (hidden || wasHidden.current || previous.current === null || loaded === null ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      progress.current = target
+    }
+    previous.current = loaded
+    wasHidden.current = hidden
+    if (group.current) drawCargo(group.current, progress.current, hidden)
+    invalidate()
+  }, [loaded, target, hidden, invalidate])
+  useFrame((_, delta) => {
+    if (hidden || !group.current || progress.current === target) return
+    // Demand rendering can have a long first frame after a stationary interval.
+    const step = Math.min(delta, 0.05) / transferDurationSec
+    progress.current = target === 1 ? Math.min(1, progress.current + step) : Math.max(0, progress.current - step)
+    drawCargo(group.current, progress.current, hidden)
+    if (progress.current !== target) invalidate()
+  })
+  return <group ref={group} name="robot-cargo">
+    <Carton transparent />
+  </group>
+}
+
+export function Carton({ transparent = false }: { transparent?: boolean }) {
+  return <>
+    <mesh castShadow>
+      <boxGeometry args={[0.122, cartonHeight, 0.118]} />
+      <meshStandardMaterial color="#b98a55" roughness={0.85} transparent={transparent} />
+    </mesh>
+    <mesh position={[0, cartonHeight / 2 + 0.0005, 0]}>
+      <boxGeometry args={[0.124, 0.002, 0.022]} />
+      <meshStandardMaterial color="#d6b47c" roughness={0.5} transparent={transparent} />
+    </mesh>
+    <mesh position={[0.0615, 0.008, 0.02]}>
+      <boxGeometry args={[0.001, 0.03, 0.04]} />
+      <meshStandardMaterial color="#f2efe6" roughness={0.7} transparent={transparent} />
+    </mesh>
+  </>
+}
+
+export const Burger = memo(function Burger({ color, softShadows, loaded, hideCargo }: {
+  color: string; softShadows: boolean; loaded: boolean | null; hideCargo: boolean
 }) {
   return <>
     {softShadows && <ContactShadow />}
@@ -160,7 +223,8 @@ export const Burger = memo(function Burger({ color, softShadows, loaded = false 
         <boxGeometry args={[0.002, 0.007, 0.049]} />
         <meshBasicMaterial color="#ffd487" />
       </mesh>
-      {loaded && <Cargo />}
+      <Carrier color={color} />
+      <Cargo loaded={loaded} hidden={hideCargo} />
     </group>
   </>
 })
